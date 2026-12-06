@@ -1,0 +1,30 @@
+MIT License
+
+Copyright (c) 2026 宣布无人罪 / 神秘复苏 启动器作者
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+注意：本许可证只覆盖本仓库中的启动器外壳代码、脚本与文档。
+
+RimWorld 本体及全部官方 DLC（Core / Royalty / Ideology / Biotech / Anomaly /
+Odyssey）的著作权归 Ludeon Studios 所有，其使用受 RimWorld EULA 约束。
+本仓库不包含、也不再分发任何游戏资源文件；使用者需自备正版游戏。
+随包分发的第三方模组各自遵循其原作者的授权条款。

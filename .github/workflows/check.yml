@@ -1,0 +1,29 @@
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  version-json:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 校验 version.json
+        run: |
+          python3 - <<'PY'
+          import json, re, sys, pathlib
+          p = pathlib.Path("version.json")
+          d = json.loads(p.read_text(encoding="utf-8"))
+          need = ["version", "versionCode", "apk", "changelog"]
+          miss = [k for k in need if not d.get(k)]
+          if miss:
+              sys.exit("version.json 缺字段: " + ", ".join(miss))
+          if not str(d["apk"]).endswith(".apk"):
+              sys.exit("apk 字段必须指向 .apk")
+          if not re.match(r"^\d+\.\d+", str(d["version"])):
+              sys.exit("version 要写成 主.次 的形式")
+          print("ok", d["version"], d["versionCode"])
+          PY

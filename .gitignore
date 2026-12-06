@@ -1,0 +1,15 @@
+# 忽略大文件与本地环境
+*.apk
+*.zip
+*.apk.partial
+build/
+out/
+tools/
+reports/
+*.keystore
+*.jks
+local.properties
+
+# 系统垃圾
+.DS_Store
+Thumbs.db
