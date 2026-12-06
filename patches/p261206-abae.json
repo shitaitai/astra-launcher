@@ -1,0 +1,1 @@
+{"confidence":0.9,"created":"2026-12-06T02:19:12Z","id":"p261206-abae","ops":[{"path":"zip.tolerantAscii","type":"set","value":true,"why":"宽容读取文件名"},{"path":"log.level","type":"set","value":"debug","why":"便于复现"}],"reason":"zip 文件名编码标志错乱","schema":1,"title":"开启压缩包宽容读取"}
