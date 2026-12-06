@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "keyId": "astra-1",
+  "issued": "2026-12-06T02:19:12Z",
+  "patches": [
+    {
+      "id": "p261206-abae",
+      "file": "p261206-abae.json",
+      "sha256": "47107cba8c789bf7894c0258003fea59a3abf1631a3d0ee627513f814a5b3f23",
+      "sig": "ZaFP5R3URqzKubG6RnD5WtMumXxJzLZYnFftgSl4NY7pYNcWtBHO3G32le4muNve3PjcPHOmMZ1FsGTOeCmOPtUYM7PJ/siO6fS/LONPP9lAIoRdsygCBBsg5pfMy52OJZbdhodH2S/OCdQ9a2RDnSF8ZA5AftktN7VSRKVErIvEOEUImaBUymGFofA5RQXUygKj/Ig2xTk9sWwjGu1mwcgQL0dj/lfPnVqU6IrT3GUWQ0EPsb00lHTKKay2o1j3TnNakxbci+YkmR7nJq/aHPI2I45zD3lAZvl5+lw1hK4xB+t/m7LPBihNmFwGtRG0QpDNk194CkjzCLq0NBOoog==",
+      "minVc": 97,
+      "maxVc": 97,
+      "rollout": 100,
+      "title": "开启压缩包宽容读取",
+      "created": "2026-12-06T02:19:12Z"
+    }
+  ]
+}
