@@ -1,9 +1,10 @@
 {
   "version": "9.3",
   "versionCode": 96,
-  "apk": "https://github.com/OWNER/astra-launcher/releases/download/v9.3/astra-9.3.apk",
+  "apk": "https://github.com/shitaitai/astra-launcher/releases/download/v9.3/astra-9.3.apk",
   "size": 1840278192,
-  "sha256": "",
+  "sha256": "091a99358917f628453071061f3c5b508e54721e4b4aa5d254f69ae03182c33a",
   "date": "2026-12-06",
   "changelog": "9.3\n· 修：4~7 GB 整合包因“GBK 文件名 + UTF-8 标志位”混用导不进来（新增宽容读取，逐条判编码，一条坏名字不再带崩整包）\n· 修：8 GB 机型内存上限自动顶到整机内存，被系统 LMKD 直接杀（改成按机型分档 + 每次启动都核对）\n· 修：Mods 里重复的官方 DLC 与 Data 撞包名，启动报 6 次重复加载（自动隔离到 game/_astra_dup）\n· 改：内存档位 0 从「不限」改为「自动（推荐）」\n· 加：兼容报告里记录真正生效的内存上限"
 }
+
