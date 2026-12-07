@@ -1,10 +1,10 @@
 {
-  "version": "9.3",
-  "versionCode": 96,
-  "apk": "https://github.com/shitaitai/astra-launcher/releases/download/v9.3/astra-9.3.apk",
-  "size": 1840278192,
-  "sha256": "091a99358917f628453071061f3c5b508e54721e4b4aa5d254f69ae03182c33a",
-  "date": "2026-12-06",
-  "changelog": "9.3\n· 修：4~7 GB 整合包因“GBK 文件名 + UTF-8 标志位”混用导不进来（新增宽容读取，逐条判编码，一条坏名字不再带崩整包）\n· 修：8 GB 机型内存上限自动顶到整机内存，被系统 LMKD 直接杀（改成按机型分档 + 每次启动都核对）\n· 修：Mods 里重复的官方 DLC 与 Data 撞包名，启动报 6 次重复加载（自动隔离到 game/_astra_dup）\n· 改：内存档位 0 从「不限」改为「自动（推荐）」\n· 加：兼容报告里记录真正生效的内存上限"
+  "version": "10.2b",
+  "versionCode": 104,
+  "apk": "https://github.com/shitaitai/astra-launcher/releases/download/v10.2b/astra-10.2b.apk",
+  "size": 65956795,
+  "sha256": "689e6cbf7b9865dc104e18a538a23e1828b2826ec473bda99e599dd6c98a5f86",
+  "date": "2026-12-07",
+  "changelog": "10.2b\n· 改：AI诊断 直接进「兼容性反馈」（以前点在分享页里，没人找得到）\n· 加：主页新增「补丁中心」——补丁检查/安装/回滚有了正式入口，启动时的静默检查照旧\n· 修：整合包资源页拉不动（落点在卡片上就被卡片吃掉，不能滚动）\n· 修：资源库封面加载不出来（资源表的 Cover 字段一直没解析，只画了占位图；现在走 jsDelivr→ghproxy→raw 三线并落盘缓存）\n· 修：旧版界面在常规比例下按钮互相叠压（自动推开），并允许长按拖动按钮自定义位置，位置会记住\n· 改：这个版本不再内置整合包（安装包 66 MB），包从「资源」页自选导入；已装过的机器配置、排序、存档一律不动"
 }
 
