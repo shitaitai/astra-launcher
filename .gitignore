@@ -1,14 +1,29 @@
-# 忽略大文件与本地环境
+# 大文件与发版产物
 *.apk
 *.zip
 *.apk.partial
 build/
 out/
-tools/
 reports/
+
+# 签名与私钥（永远不要入库）
 *.keystore
 *.jks
+*.pem
+keys/
 local.properties
+.env
+
+# 编译中间物
+classes/
+dex/
+*.class
+
+# 日志与备份
+*.log
+*.bak
+*.bak_*
+_tmp/
 
 # 系统垃圾
 .DS_Store

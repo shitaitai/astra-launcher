@@ -2,7 +2,7 @@
 #
 # 用法：
 #   $env:GH_TOKEN = 'ghp_xxx'
-#   .\publish.ps1 -Apk 'D:\astra87\out\罪人舞步旋.apk' -Changelog "修了 xxx"
+#   .\publish.ps1 -Apk 'D:\release\astra.apk' -Changelog "修了 xxx"
 #
 # 参数：
 #   -Apk        本地 APK 路径

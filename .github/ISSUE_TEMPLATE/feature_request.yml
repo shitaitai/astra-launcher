@@ -1,0 +1,30 @@
+name: 功能建议
+description: 想要的新能力、交互改进
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: pain
+    attributes:
+      label: 你想解决什么
+      description: 现在卡在哪一步、多久做一次、为什么不顺手
+      placeholder: 每次换整合包都要手动把 Config 里的排序备份出来，容易忘
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: 你希望的形态
+      description: 入口放哪、点了发生什么、失败时怎么提示
+  - type: textarea
+    id: alt
+    attributes:
+      label: 你现在的替代做法
+  - type: dropdown
+    id: scope
+    attributes:
+      label: 影响面
+      options:
+        - 只影响我自己
+        - 常见机型都会遇到
+        - 涉及补丁 / 更新 / 授权等核心链路

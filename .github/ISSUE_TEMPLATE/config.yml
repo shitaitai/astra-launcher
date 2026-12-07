@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 使用问题 / 装包求助
+    url: https://github.com/shitaitai/astra-launcher/discussions
+    about: 装哪个包、怎么导入、模组怎么排，先在这里问；Issue 只收可复现的 bug 与功能建议。
+  - name: 安全漏洞
+    url: https://github.com/shitaitai/astra-launcher/blob/main/SECURITY.md
+    about: 请不要公开提交安全问题，按 SECURITY.md 的渠道联系维护者。
