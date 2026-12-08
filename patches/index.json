@@ -1,18 +1,18 @@
 {
   "schema": 1,
   "keyId": "astra-1",
-  "issued": "2026-12-06T02:19:12Z",
+  "issued": "2026-12-08T01:20:35Z",
   "patches": [
     {
       "id": "p261206-abae",
       "file": "p261206-abae.json",
-      "sha256": "47107cba8c789bf7894c0258003fea59a3abf1631a3d0ee627513f814a5b3f23",
-      "sig": "ZaFP5R3URqzKubG6RnD5WtMumXxJzLZYnFftgSl4NY7pYNcWtBHO3G32le4muNve3PjcPHOmMZ1FsGTOeCmOPtUYM7PJ/siO6fS/LONPP9lAIoRdsygCBBsg5pfMy52OJZbdhodH2S/OCdQ9a2RDnSF8ZA5AftktN7VSRKVErIvEOEUImaBUymGFofA5RQXUygKj/Ig2xTk9sWwjGu1mwcgQL0dj/lfPnVqU6IrT3GUWQ0EPsb00lHTKKay2o1j3TnNakxbci+YkmR7nJq/aHPI2I45zD3lAZvl5+lw1hK4xB+t/m7LPBihNmFwGtRG0QpDNk194CkjzCLq0NBOoog==",
+      "sha256": "1ff6b3ccdb36bfa0c787c0ae5a88529bb5e92633a4a6455ac1fe41768bf25ef3",
+      "sig": "LrBOovhOMf1YHgbhik68+pCbLJN759qzgps0aKy/RzQdmIz+bboq7RZofxhAVGFKBlzj+YOg/1zy2mjrmSnaPX2jWFhnh7/p4VsnC/t4UoXqmOHqBKlXXRY2IsSCzMHdliRPxLyIf4/7Hdy8glVBPV+XXF9KTwxjaphrsfdmSVSfCs+lLmLNPljfkpMvWzOq2DshhXZAdZCNvOrWlIft/JQWzdIjbvnI24a12DikkG1fvi3/xUC6Ig9UdQ168W2l1tBE+hPcDlnmIvJuj2k+7vqIqb2BzlOa3Gi7xj64YW2A2UNlZjFbCbCMmhC96nmzrhjaCcZi6Q25aRF8x7O5sw==",
       "minVc": 97,
       "maxVc": 97,
       "rollout": 100,
       "title": "开启压缩包宽容读取",
-      "created": "2026-12-06T02:19:12Z"
+      "created": "2026-12-08T01:20:35Z"
     }
   ]
 }
