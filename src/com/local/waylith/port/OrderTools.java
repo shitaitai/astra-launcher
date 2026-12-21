@@ -28,6 +28,10 @@ import java.util.regex.Pattern;
 public final class OrderTools {
     private static Button bubble;
 
+    /** packageId 提取正则：原来每次调用都重新编译，提到类级只编一次。 */
+    private static final Pattern P_PACKAGE_ID = Pattern.compile(
+            "<packageId>\\s*([^<\\s]+)\\s*</packageId>", Pattern.CASE_INSENSITIVE);
+
     private OrderTools() { }
 
     public static void inject(final Activity act) {
@@ -207,7 +211,7 @@ public final class OrderTools {
         if (xml == null) return null;
         String txt = read(xml);
         if (txt == null) return null;
-        Matcher m = Pattern.compile("<packageId>\\s*([^<\\s]+)\\s*</packageId>", Pattern.CASE_INSENSITIVE).matcher(txt);
+        Matcher m = P_PACKAGE_ID.matcher(txt);
         return m.find() ? m.group(1).trim() : null;
     }
 

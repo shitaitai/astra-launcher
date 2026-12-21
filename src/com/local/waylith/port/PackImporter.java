@@ -196,11 +196,45 @@ public final class PackImporter {
                 src = open(pack);
                 log(act, "zip 条目 " + src.size() + " · 字符集 " + charsetName);
 
+                // 解压前预检：按条目声明的大小估总量，空间不够就直接说清楚，避免写到一半 ENOSPC
+                List<Ent> all = src.entries();
+                long need = 0;
+                int unknown = 0;
+                for (int i = 0; i < all.size(); i++) {
+                    Ent e = all.get(i);
+                    if (e.dir) continue;
+                    long u = -1;
+                    if (e.h instanceof java.util.zip.ZipEntry) {
+                        u = ((java.util.zip.ZipEntry) e.h).getSize();
+                    } else if (e.h instanceof TolerantZip.E) {
+                        u = ((TolerantZip.E) e.h).usize;
+                    }
+                    if (u > 0) need += u;
+                    else unknown++;
+                }
+                long freeNow = ext.getUsableSpace();
+                long margin = 256L * 1024 * 1024;
+                if (need > 0 && freeNow < need + margin) {
+                    String msg = "空间不够：这个包解开约 " + human(need) + "，当前只剩 " + human(freeNow)
+                            + " · 至少再腾出 " + human(need + margin - freeNow);
+                    log(act, "导入前预检失败 · " + msg);
+                    toast(act, msg);
+                    pushStatus(msg);
+                    if (src != null) {
+                        try { src.close(); } catch (Throwable ignored) { }
+                        src = null;
+                    }
+                    return;
+                }
+                if (unknown > 0) {
+                    log(act, "预检：有 " + unknown + " 条条目未声明大小，空间判断按已声明部分估算");
+                }
+
                 Set<String> seenDirs = new HashSet<String>();
                 List<byte[]> cfgs = new ArrayList<byte[]>();
                 List<String> cfgNames = new ArrayList<String>();
 
-                List<Ent> ens = src.entries();
+                List<Ent> ens = all;
                 int scanned = 0;
                 byte[] buf = new byte[65536];
                 for (int idx = 0; idx < ens.size(); idx++) {

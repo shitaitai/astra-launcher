@@ -187,7 +187,11 @@ final class Updater {
         try {
             File dir = AstraFiles.shareDir(c);
             File dst = new File(dir, "Astra-" + version + ".apk");
-            if (dst.isFile() && dst.length() > 1024 * 1024) return dst;
+            // 已有旧文件也要先验能不能当安装包用，残包不能直接拿去装
+            if (dst.isFile() && dst.length() > 1024 * 1024) {
+                if (apkOk(c, dst)) return dst;
+                dst.delete();
+            }
             conn = (HttpURLConnection) new URL(url).openConnection();
             conn.setConnectTimeout(15000);
             conn.setReadTimeout(30000);
@@ -195,6 +199,15 @@ final class Updater {
             conn.setRequestProperty("User-Agent", WorkshopStore.UA);
             if (conn.getResponseCode() != 200) return null;
             long total = conn.getContentLength();
+            if (total <= 0) {
+                String cl = conn.getHeaderField("Content-Length");
+                if (cl != null) {
+                    try {
+                        total = Long.parseLong(cl.trim());
+                    } catch (Throwable ignore) {
+                    }
+                }
+            }
             in = conn.getInputStream();
             out = new FileOutputStream(dst);
             byte[] buf = new byte[96 * 1024];
@@ -213,7 +226,19 @@ final class Updater {
                 }
             }
             out.flush();
+            out.close();
+            out = null;
+            // 完整性：声明了长度就必须一个字节不差，否则删掉重来（残包拿去装必报「解析包错误」）
+            if (total > 0 && got != total) {
+                dst.delete();
+                return null;
+            }
             if (got < 1024 * 1024) { dst.delete(); return null; }
+            // 结构校验：能被系统当作安装包解析出来，才算下完整了
+            if (!apkOk(c, dst)) {
+                dst.delete();
+                return null;
+            }
             return dst;
         } catch (Throwable t) {
             return null;
@@ -221,6 +246,19 @@ final class Updater {
             WorkshopStore.close(in);
             WorkshopStore.close(out);
             if (conn != null) conn.disconnect();
+        }
+    }
+
+    /** 能不能被系统当成安装包解析（截断 / 未下载完 / 不是 APK 都会返回 false）。 */
+    private static boolean apkOk(Context c, File apk) {
+        try {
+            if (apk == null || !apk.isFile() || apk.length() < 1024 * 1024) return false;
+            android.content.pm.PackageManager pm = c.getPackageManager();
+            android.content.pm.PackageInfo pi =
+                    pm.getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+            return pi != null && pi.packageName != null && pi.packageName.length() > 0;
+        } catch (Throwable t) {
+            return false;
         }
     }
 

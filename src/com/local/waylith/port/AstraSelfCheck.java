@@ -33,6 +33,9 @@ final class AstraSelfCheck {
     private static final Pattern ACTIVE = Pattern.compile(
             "(?s)(<activeMods>)(.*?)(</activeMods>)");
     private static final Pattern LI = Pattern.compile("(?s)<li>\\s*([^<]+?)\\s*</li>");
+    /** 扫每个模组目录都会用到：原来每次调用重编正则，提到类级。 */
+    private static final Pattern PACKAGE_ID = Pattern.compile(
+            "(?s)<packageId>\\s*([^<]+?)\\s*</packageId>");
 
     private static boolean ran = false;
 
@@ -224,7 +227,7 @@ final class AstraSelfCheck {
         if (!about.isFile()) return null;
         try {
             String s = read(about);
-            Matcher m = Pattern.compile("(?s)<packageId>\\s*([^<]+?)\\s*</packageId>").matcher(s);
+            Matcher m = PACKAGE_ID.matcher(s);
             if (m.find()) return m.group(1).trim().toLowerCase(Locale.ROOT);
         } catch (Throwable ignore) {}
         return about.getParentFile() != null

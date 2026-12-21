@@ -94,6 +94,19 @@ public final class ModToolsActivity extends Activity {
     private Cfg cfg = new Cfg();
     private boolean dirty = false;
     private boolean scanning = false;
+    /** 首屏是否信任磁盘索引；后台复核发现过期就置 false，只降级一次。 */
+    private boolean trustIndex = true;
+
+    private static boolean eq(String a, String b) {
+        return a == null ? b == null : a.equals(b);
+    }
+
+    private static boolean same(List<String> a, List<String> b) {
+        if (a == null || b == null) return a == b;
+        if (a.size() != b.size()) return false;
+        for (int i = 0; i < a.size(); i++) if (!eq(a.get(i), b.get(i))) return false;
+        return true;
+    }
     private boolean narrow = false;
 
     private Mod selected;
@@ -665,19 +678,58 @@ public final class ModToolsActivity extends Activity {
                     File dir = modsDir();
                     File[] subs = dir.listFiles();
                     if (subs != null) {
-                        for (File d : subs) {
+                        // 首屏快路：上次落盘的索引（目录 -> About.xml）直接铺进内存，
+                        // 目录不翻、文件不 stat，先把列表画出来，再由后台校验纠正。
+                        boolean staged = false;
+                        try {
+                            ModIndex.init(new File(getFilesDir(), "mods.idx"));
+                            if (trustIndex) {
+                                ModIndex.load();
+                                staged = true;
+                            }
+                        } catch (Throwable ignore) {
+                        }
+                        // 第一遍只收目录 + About.xml 路径（不打磁盘读内容）
+                        final List<File> abouts = new ArrayList<File>();
+                        final List<File> dirsFound = new ArrayList<File>();
+                        final List<File> guessed = new ArrayList<File>();
+                        for (int si = 0; si < subs.length; si++) {
+                            File d = subs[si];
                             if (!d.isDirectory()) continue;
                             if (d.getName().startsWith(".")) continue;
-                            File about = findAbout(d, 0);
+                            File about = staged ? ModIndex.cachedAbout(d) : null;
+                            boolean guess = about != null;
+                            if (about == null) about = findAbout(d, 0);
                             if (about == null) continue;
+                            dirsFound.add(d);
+                            abouts.add(about);
+                            if (guess) guessed.add(d);
+                        }
+                        if (trustIndex) {
+                            try {
+                                if (ModIndex.stage(abouts) <= 0) staged = false;
+                            } catch (Throwable ignore) {
+                                staged = false;
+                            }
+                        }
+                        final List<File> verify = new ArrayList<File>();
+                        for (int si = 0; si < abouts.size(); si++) {
+                            File d = dirsFound.get(si);
+                            File about = abouts.get(si);
+                            ModAbout info = staged ? ModAbout.ofFast(about) : null;
+                            if (info == null) {
+                                info = ModAbout.of(about);
+                            } else {
+                                verify.add(about);
+                            }
                             Mod m = new Mod();
                             m.dir = d;
                             m.about = about;
-                            m.pid = readPackageId(about);
-                            m.name = readName(about);
-                            m.author = readTag(about, "author");
-                            m.supported = readList(about, "supportedVersions");
-                            m.deps = dependencies(about);
+                            m.pid = info.pid();
+                            m.name = info.name();
+                            m.author = info.author();
+                            m.supported = info.supported();
+                            m.deps = info.deps();
                             if (m.pid == null || m.pid.length() == 0) m.pid = d.getName();
                             if (m.name == null || m.name.length() == 0) m.name = d.getName();
                             String low = m.pid.toLowerCase(Locale.US);
@@ -686,6 +738,41 @@ public final class ModToolsActivity extends Activity {
                             g.add(m);
                             all.add(m);
                         }
+                        // 后台复核 + 补索引：平时什么都不做，索引过期才悄悄重扫一次
+                        new Thread(new Runnable() {
+                            public void run() {
+                                boolean stale = false;
+                                try {
+                                    stale = ModIndex.dirsStale(guessed);
+                                } catch (Throwable ignore) {
+                                }
+                                for (int i = 0; !stale && i < verify.size(); i++) {
+                                    File f = verify.get(i);
+                                    ModIndex.Info ix = ModIndex.peek(f.getAbsolutePath());
+                                    ModAbout now = ModAbout.of(f);
+                                    if (ix == null
+                                            || !eq(ix.pid, now.pid())
+                                            || !eq(ix.name, now.name())
+                                            || !eq(ix.author, now.author())
+                                            || !same(ix.supported, now.supported())
+                                            || !same(ix.deps, now.deps())) {
+                                        stale = true;
+                                    }
+                                }
+                                try {
+                                    ModIndex.remember(dirsFound, abouts);
+                                    ModIndex.prefetch(abouts);
+                                } catch (Throwable ignore) {
+                                }
+                                if (!stale) return;
+                                ui.post(new Runnable() {
+                                    public void run() {
+                                        trustIndex = false;
+                                        rescan();
+                                    }
+                                });
+                            }
+                        }, "mods-verify").start();
                     }
 
                     // 同一 packageId 可能对应多个目录：官方 DLC 目录优先，其余标重复
@@ -1181,8 +1268,9 @@ public final class ModToolsActivity extends Activity {
             for (Mod m : all) {
                 if (!m.enabled || m.about == null) continue;
                 List<String> a = new ArrayList<String>();
-                a.addAll(readList(m.about, "loadAfter"));
-                a.addAll(readList(m.about, "loadAfterFramework"));
+                ModAbout info = ModAbout.of(m.about);
+                a.addAll(info.list("loadAfter"));
+                a.addAll(info.list("loadAfterFramework"));
                 if (m.deps != null) a.addAll(m.deps);
                 after.put(m.pid.toLowerCase(Locale.US), a);
             }
@@ -1881,61 +1969,8 @@ public final class ModToolsActivity extends Activity {
         return null;
     }
 
-    private String readPackageId(File about) {
-        String t = head(about, 65536);
-        if (t == null) return null;
-        Matcher m = Pattern.compile("<packageId[^>]*>\\s*([^<\\s]+)\\s*</packageId>",
-                Pattern.CASE_INSENSITIVE).matcher(t);
-        return m.find() ? m.group(1).trim() : null;
-    }
-
-    private String readName(File about) {
-        String t = head(about, 65536);
-        if (t == null) return null;
-        Matcher m = Pattern.compile("<name[^>]*>(.*?)</name>",
-                Pattern.CASE_INSENSITIVE | Pattern.DOTALL).matcher(t);
-        if (!m.find()) return null;
-        String s = m.group(1).replace("<![CDATA[", "").replace("]]>", "").trim();
-        s = s.replaceAll("<[^>]+>", "").trim();
-        return s.length() > 60 ? s.substring(0, 60) : s;
-    }
-
-    private String readTag(File about, String tag) {
-        String t = head(about, 65536);
-        if (t == null) return null;
-        Matcher m = Pattern.compile("<" + tag + "[^>]*>(.*?)</" + tag + ">",
-                Pattern.CASE_INSENSITIVE | Pattern.DOTALL).matcher(t);
-        if (!m.find()) return null;
-        return m.group(1).replaceAll("<[^>]+>", "").trim();
-    }
-
-    private List<String> dependencies(File about) {
-        List<String> out = new ArrayList<String>();
-        String t = head(about, 262144);
-        if (t == null) return out;
-        Matcher blocks = Pattern.compile("<modDependencies\\w*>(.*?)</modDependencies\\w*>",
-                Pattern.CASE_INSENSITIVE | Pattern.DOTALL).matcher(t);
-        while (blocks.find()) {
-            Matcher ids = Pattern.compile("<packageId[^>]*>\\s*([^<\\s]+)\\s*</packageId>",
-                    Pattern.CASE_INSENSITIVE).matcher(blocks.group(1));
-            while (ids.find()) out.add(ids.group(1).trim());
-        }
-        return out;
-    }
-
-    private List<String> readList(File about, String tag) {
-        List<String> out = new ArrayList<String>();
-        String t = head(about, 262144);
-        if (t == null) return out;
-        Matcher b = Pattern.compile("<" + tag + "[^>]*>(.*?)</" + tag + ">",
-                Pattern.CASE_INSENSITIVE | Pattern.DOTALL).matcher(t);
-        while (b.find()) {
-            Matcher li = Pattern.compile("<li[^>]*>\\s*([^<\\s]+)\\s*</li>",
-                    Pattern.CASE_INSENSITIVE).matcher(b.group(1));
-            while (li.find()) out.add(li.group(1).trim());
-        }
-        return out;
-    }
+    // About.xml 解析统一走 ModAbout（一次读取 + 预编译正则 + 按 mtime 缓存），
+    // 原来的 readPackageId/readName/readTag/readList/dependencies 已合并进去。
 
     // =====================================================================
     private static String nz(String s) { return s == null || s.length() == 0 ? "未标注" : s; }
@@ -1971,18 +2006,6 @@ public final class ModToolsActivity extends Activity {
             while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
             in.close();
             return bo.toString("UTF-8");
-        } catch (Throwable t) { return null; }
-    }
-
-    private static String head(File f, int max) {
-        if (f == null || !f.isFile()) return null;
-        try {
-            FileInputStream in = new FileInputStream(f);
-            byte[] b = new byte[(int) Math.min(f.length(), max)];
-            int off = 0, n;
-            while (off < b.length && (n = in.read(b, off, b.length - off)) > 0) off += n;
-            in.close();
-            return new String(b, 0, off, "UTF-8");
         } catch (Throwable t) { return null; }
     }
 

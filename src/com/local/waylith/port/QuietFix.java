@@ -248,17 +248,6 @@ final class QuietFix {
 
     // ------------------------------------------------------------------ 模组
 
-    /** 数 <activeMods> 里的 <li> 条数。 */
-    private static int countLi(String s) {
-        if (s == null) return 0;
-        int a = s.indexOf("<activeMods>");
-        int b = s.indexOf("</activeMods>");
-        if (a < 0 || b < a) return 0;
-        String seg = s.substring(a, b);
-        int n = 0, i = 0;
-        while ((i = seg.indexOf("<li>", i)) >= 0) { n++; i += 4; }
-        return n;
-    }
 
     /**
      * 排序守卫（8.1 口径）：玩家在游戏内排的顺序是唯一真相，启动器只兜「被游戏重置」这一种情况。
@@ -591,10 +580,6 @@ final class QuietFix {
         if (done) PackRecover.note(ctx, "quiet: 模组排序错误文案已改为「当前排序模组存在冲突请更改模组排序」");
     }
 
-    private static byte[] utf16le(String s) throws Throwable {
-        byte[] b = s.getBytes("UTF-16LE");
-        return b;
-    }
 
     private static int indexOf(byte[] data, byte[] pat, int from) {
         int last = data.length - pat.length;

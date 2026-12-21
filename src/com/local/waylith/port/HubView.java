@@ -1602,9 +1602,6 @@ final class HubView extends View {
         return h;
     }
 
-    private void recycleHits() {
-        // 保留 Hit 对象复用，不逐帧 new
-    }
 
     private String hitAt(float x, float y) {
         for (int i = hitsDrawn - 1; i >= 0; i--) {

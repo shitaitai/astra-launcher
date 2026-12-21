@@ -1054,6 +1054,66 @@ public class AstraHubActivity extends Activity implements HubView.Host, Workshop
     }
 
     public void hubPickZip() {
+        // 先看手机公共目录里有没有现成的包（私有目录用户根本进不去，光靠选择器太绕）
+        final java.util.ArrayList<File> zips;
+        try {
+            zips = new java.util.ArrayList<File>(PackPicker.scan(this));
+        } catch (Throwable t) {
+            pickZipFile();
+            return;
+        }
+        if (zips.isEmpty()) {
+            pickZipFile();
+            return;
+        }
+        java.util.ArrayList<String> names = new java.util.ArrayList<String>();
+        for (int i = 0; i < zips.size(); i++) {
+            File f = zips.get(i);
+            names.add(f.getName() + "   " + mb(f.length()));
+        }
+        final int nFile = names.size();
+        names.add("从文件管理器里挑…");
+        names.add("取消");
+        try {
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle("手机里找到的整合包")
+                    .setItems(names.toArray(new String[names.size()]),
+                            new android.content.DialogInterface.OnClickListener() {
+                                public void onClick(android.content.DialogInterface d, int which) {
+                                    d.dismiss();
+                                    if (which < nFile) {
+                                        adoptAndImport(zips.get(which));
+                                    } else if (which == nFile) {
+                                        pickZipFile();
+                                    }
+                                }
+                            }).show();
+        } catch (Throwable t) {
+            pickZipFile();
+        }
+    }
+
+    /** 把公共目录里的包收进 packs/pack.zip，然后走原有导入流程。 */
+    private void adoptAndImport(final File src) {
+        onStatus("正在收取 " + src.getName() + " …");
+        new Thread(new Runnable() {
+            public void run() {
+                final File got = PackPicker.adopt(AstraHubActivity.this, src);
+                ui.post(new Runnable() {
+                    public void run() {
+                        if (got == null) {
+                            onStatus("收包失败：空间不够或读不到源文件 · 换「从文件管理器里挑」再试");
+                            return;
+                        }
+                        onStatus("已收进 packs/pack.zip（" + mb(got.length()) + "），开始导入…");
+                        PackImporter.handle(AstraHubActivity.this);
+                    }
+                });
+            }
+        }, "hub-adopt-zip").start();
+    }
+
+    private void pickZipFile() {
         try {
             Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             i.addCategory(Intent.CATEGORY_OPENABLE);
