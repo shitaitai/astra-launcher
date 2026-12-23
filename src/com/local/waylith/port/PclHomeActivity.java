@@ -64,6 +64,10 @@ public class PclHomeActivity extends Activity {
 
     private TextView packName, packLine, packChip, packHint;
     private FrameLayout coverBox;
+    private ImageView coverImg;
+    private TextView coverTag;
+    private List<PackIcons.Pack> packList;
+    private PackIcons.Pack curPack;
 
     // 背景层（11.1 自定义图片 / 视频）
     private FrameLayout host;
@@ -95,6 +99,8 @@ public class PclHomeActivity extends Activity {
                 } catch (Throwable ignore) {}
             }
         }, "pcl-order-sync").start();
+        // 图标提前备好：名字对上资源表就拉一次落盘，之后版本选择是秒开
+        PackIcons.warm(this);
     }
 
     @Override
@@ -432,8 +438,18 @@ public class PclHomeActivity extends Activity {
         Cover cover = new Cover(this);
         coverBox.addView(cover, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        coverImg = new ImageView(this);
+        coverImg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        coverImg.setBackground(PclUi.round(0x00000000, 0, 10, this));
+        coverImg.setClipToOutline(true);
+        coverImg.setVisibility(View.GONE);
+        coverBox.addView(coverImg, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        coverBox.addView(new CoverShade(this), new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         TextView cTag = PclUi.label(this, "神秘复苏", 20, PclUi.WHITE, true);
         cTag.setShadowLayer(PclUi.dp(this, 6), 0, 2, 0x55001840);
+        coverTag = cTag;
         FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
         clp.gravity = Gravity.BOTTOM | Gravity.START;
@@ -516,6 +532,25 @@ public class PclHomeActivity extends Activity {
         return box;
     }
 
+    /** 封面底部压一层深色：有真图标时白字才压得住。 */
+    private static final class CoverShade extends View {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF r = new RectF();
+
+        CoverShade(android.content.Context c) { super(c); }
+
+        @Override protected void onDraw(Canvas c) {
+            float w = getWidth(), h = getHeight();
+            r.set(0, 0, w, h);
+            p.setShader(new LinearGradient(0, h * 0.35f, 0, h,
+                    new int[]{0x00001028, 0x66000F26, 0xB3000C1E},
+                    new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
+            p.setStyle(Paint.Style.FILL);
+            c.drawRect(r, p);
+            p.setShader(null);
+        }
+    }
+
     /** 封面：蓝白渐变 + 细斜纹，纯自绘，不依赖任何图片资源。 */
     private final class Cover extends View {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -548,6 +583,7 @@ public class PclHomeActivity extends Activity {
         if (packName == null) return;
         String name = packTitle.length() > 0 ? packTitle : "整合包";
         packName.setText(name);
+        if (coverTag != null) coverTag.setText(shortTitle(name));
         if (ready) {
             packChip.setText("就绪");
             packChip.setTextColor(PclUi.BLUE);
@@ -576,28 +612,82 @@ public class PclHomeActivity extends Activity {
         packHint.setTextColor(conflict != null ? 0xFFC2410C : PclUi.MUTED);
     }
 
+    /** 封面上那行大字：取包名里 · 之前的主标题，太长就截断。 */
+    private String shortTitle(String name) {
+        String s = name == null ? "" : name.trim();
+        int cut = s.indexOf('·');
+        if (cut < 0) cut = s.indexOf(' ');
+        if (cut > 0) s = s.substring(0, cut).trim();
+        s = s.replace("「", "").replace("」", "").replace("\"", "");
+        if (s.length() > 12) s = s.substring(0, 12) + "…";
+        return s.length() == 0 ? "整合包" : s;
+    }
+
+    /** 没有图标时图标位里放的那个字。 */
+    private String firstChar(String name) {
+        if (name == null) return "包";
+        for (int i = 0; i < name.length(); i++) {
+            char ch = name.charAt(i);
+            if (Character.isLetterOrDigit(ch)) return String.valueOf(ch).toUpperCase();
+        }
+        return "包";
+    }
+
     private File ext() {
         File e = getExternalFilesDir(null);
         return e != null ? e : getFilesDir();
+    }
+
+    /** 把整合包图标铺到封面卡上；没有图标就留着蓝白渐变。 */
+    private void applyCardIcon() {
+        if (coverImg == null) return;
+        PackIcons.Pack p = curPack;
+        if (p == null) {
+            coverImg.setVisibility(View.GONE);
+            return;
+        }
+        Bitmap b = PackIcons.peek(this, p.id);
+        if (b != null) {
+            coverImg.setImageBitmap(b);
+            coverImg.setVisibility(View.VISIBLE);
+            return;
+        }
+        coverImg.setVisibility(View.GONE);
+        PackIcons.ensure(this, p, new PackIcons.Cb() {
+            public void onIcon(String id, final Bitmap bm) {
+                ui.post(new Runnable() {
+                    public void run() {
+                        if (coverImg == null || bm == null) return;
+                        coverImg.setImageBitmap(bm);
+                        coverImg.setVisibility(View.VISIBLE);
+                    }
+                });
+            }
+        });
     }
 
     private void loadInfo() {
         new Thread(new Runnable() {
             public void run() {
                 final File e = ext();
-                final String title = titleOf(e);
+                final List<PackIcons.Pack> list = PackIcons.packs(PclHomeActivity.this);
+                final PackIcons.Pack cur = PackIcons.current(PclHomeActivity.this, list);
+                final String title = cur != null && cur.title.length() > 0 ? cur.title : titleOf(e);
                 final String ver = verOf(e);
-                final int mc = AstraSelfCheck.modCount(e);
+                final int mc = cur != null && cur.mods >= 0 ? cur.mods : AstraSelfCheck.modCount(e);
                 final int oc = AstraSelfCheck.orderCount(e);
                 final boolean ok = new File(e, "game/Assets.zip").isFile();
                 ui.post(new Runnable() {
                     public void run() {
+                        packList = list;
+                        curPack = cur;
                         packTitle = title;
                         verLine = ver;
                         modCount = mc;
                         orderCount = oc;
                         ready = ok;
                         refreshTexts();
+                        applyCardIcon();
                     }
                 });
             }
@@ -780,27 +870,141 @@ public class PclHomeActivity extends Activity {
     // ================================================================= 弹层
 
     private void sheetPick() {
-        final List<String> names = localPacks();
-        final String[] arr = new String[names.size() + 1];
-        for (int i = 0; i < names.size(); i++) arr[i] = names.get(i);
-        arr[names.size()] = "＋ 导入新的整合包…";
-        new AlertDialog.Builder(this)
-                .setTitle("版本选择")
-                .setItems(arr, new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int which) {
-                        if (which >= names.size()) {
-                            openClass(OLD_LAUNCHER);
-                            return;
-                        }
-                        toast("已选中：" + names.get(which));
-                        packTitle = names.get(which).replace(".zip", "");
-                        getSharedPreferences(OrderBook.PREF, MODE_PRIVATE).edit()
-                                .putString("pack_title", packTitle).apply();
-                        refreshTexts();
-                    }
-                })
+        final List<PackIcons.Pack> list = packList != null ? packList : PackIcons.packs(this);
+
+        LinearLayout col = PclUi.column(this);
+        col.setPadding(PclUi.dp(this, 4), PclUi.dp(this, 4), PclUi.dp(this, 4), PclUi.dp(this, 4));
+        ScrollView sc = new ScrollView(this);
+        final LinearLayout rows = PclUi.column(this);
+        sc.addView(rows, new ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
+
+        final List<ImageView> icons = new ArrayList<ImageView>();
+        for (int i = 0; i < list.size(); i++) {
+            final PackIcons.Pack p = list.get(i);
+            LinearLayout row = packRow(p, icons);
+            row.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    dismissSheet();
+                    choosePack(p);
+                }
+            });
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            rlp.bottomMargin = PclUi.dp(this, 6);
+            rows.addView(row, rlp);
+        }
+
+        // 末尾：导入新包
+        LinearLayout add = PclUi.row(this);
+        add.setBackground(PclUi.round(PclUi.BLUE_SOFT, 0, 10, this));
+        add.setPadding(PclUi.dp(this, 14), PclUi.dp(this, 13),
+                PclUi.dp(this, 14), PclUi.dp(this, 13));
+        add.addView(PclUi.label(this, "＋ 导入新的整合包…", 14, PclUi.BLUE, true),
+                new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        add.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                dismissSheet();
+                openClass(OLD_LAUNCHER);
+            }
+        });
+        rows.addView(add, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        col.addView(sc, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, PclUi.dp(this, 400)));
+
+        bgSheet = new AlertDialog.Builder(this)
+                .setTitle("版本选择（" + list.size() + " 个整合包）")
+                .setView(col)
                 .setNegativeButton("关闭", null)
-                .show();
+                .create();
+        bgSheet.show();
+
+        for (int i = 0; i < list.size(); i++) {
+            final ImageView iv = icons.get(i);
+            final PackIcons.Pack p = list.get(i);
+            Bitmap b = PackIcons.peek(this, p.id);
+            if (b != null) {
+                iv.setImageBitmap(b);
+                continue;
+            }
+            PackIcons.ensure(this, p, new PackIcons.Cb() {
+                public void onIcon(String id, final Bitmap bm) {
+                    ui.post(new Runnable() {
+                        public void run() {
+                            if (bm != null) iv.setImageBitmap(bm);
+                        }
+                    });
+                }
+            });
+        }
+    }
+
+    /** 版本选择里的一行：56dp 图标 + 包名 + 版本/模组信息 + 标签。 */
+    private LinearLayout packRow(PackIcons.Pack p, List<ImageView> icons) {
+        LinearLayout row = PclUi.row(this);
+        row.setBackground(PclUi.round(PclUi.CARD, PclUi.LINE, 10, this));
+        int pad = PclUi.dp(this, 8);
+        row.setPadding(pad, pad, pad, pad);
+
+        int side = PclUi.dp(this, 56);
+        FrameLayout cell = new FrameLayout(this);
+        cell.setBackground(PclUi.round(PclUi.BLUE_SOFT, 0, 8, this));
+        cell.setClipToOutline(true);
+        TextView ph = PclUi.label(this, firstChar(p.title), 20, PclUi.BLUE, true);
+        ph.setGravity(Gravity.CENTER);
+        cell.addView(ph, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        ImageView iv = new ImageView(this);
+        iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        cell.addView(iv, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        icons.add(iv);
+        row.addView(cell, new LinearLayout.LayoutParams(side, side));
+
+        LinearLayout text = PclUi.column(this);
+        text.addView(PclUi.label(this, p.title, 14, PclUi.TEXT, true));
+        StringBuilder meta = new StringBuilder();
+        if (p.mods >= 0) meta.append("模组 ").append(p.mods);
+        if (p.enabled >= 0) {
+            if (meta.length() > 0) meta.append(" · ");
+            meta.append("启用 ").append(p.enabled);
+        }
+        if (p.status != null && p.status.length() > 0) {
+            if (meta.length() > 0) meta.append(" · ");
+            meta.append(p.status);
+        }
+        TextView m = PclUi.label(this, meta.toString(), 11, PclUi.MUTED, false);
+        m.setPadding(0, PclUi.dp(this, 4), 0, 0);
+        text.addView(m);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        tlp.leftMargin = PclUi.dp(this, 10);
+        row.addView(text, tlp);
+
+        boolean cur = curPack != null && curPack.id.equals(p.id);
+        TextView chip = PclUi.label(this, cur ? "当前" : (p.tag.length() > 0 ? p.tag : "包"),
+                10, cur ? PclUi.WHITE : PclUi.BLUE, true);
+        chip.setPadding(PclUi.dp(this, 7), PclUi.dp(this, 3),
+                PclUi.dp(this, 7), PclUi.dp(this, 3));
+        chip.setBackground(PclUi.round(cur ? PclUi.BLUE : PclUi.BLUE_SOFT, 0, 7, this));
+        row.addView(chip);
+        return row;
+    }
+
+    private void choosePack(PackIcons.Pack p) {
+        curPack = p;
+        packTitle = p.title;
+        try {
+            getSharedPreferences(OrderBook.PREF, MODE_PRIVATE).edit()
+                    .putString("pack_id", p.id)
+                    .putString("pack_title", p.title).apply();
+        } catch (Throwable ignore) {}
+        modCount = p.mods >= 0 ? p.mods : modCount;
+        refreshTexts();
+        applyCardIcon();
+        toast("已选中：" + p.title);
     }
 
     private List<String> localPacks() {
