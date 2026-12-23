@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
@@ -12,7 +14,16 @@ import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.LayerDrawable;
+import android.media.MediaPlayer;
+import android.net.Uri;
 import android.os.Bundle;
+import android.view.Surface;
+import android.view.TextureView;
+import android.widget.ImageView;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
@@ -54,6 +65,16 @@ public class PclHomeActivity extends Activity {
     private TextView packName, packLine, packChip, packHint;
     private FrameLayout coverBox;
 
+    // 背景层（11.1 自定义图片 / 视频）
+    private FrameLayout host;
+    private FrameLayout bgBox;
+    private LinearLayout shell;
+    private TextureView bgVideo;
+    private ImageView bgImage;
+    private MediaPlayer bgMp;
+    private int bgVidW = 0, bgVidH = 0;
+    private int bgKind = BgSkin.NONE;
+
     private String packTitle = "";
     private String verLine = "";
     private int modCount = -1, orderCount = -1;
@@ -76,22 +97,239 @@ public class PclHomeActivity extends Activity {
         }, "pcl-order-sync").start();
     }
 
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration cfg) {
+        super.onConfigurationChanged(cfg);
+        // 横竖屏都允许，转屏后按新方向重排（竖屏一列、横屏左右两栏）
+        showTab(tab);
+        ui.postDelayed(new Runnable() {
+            public void run() { fitVideo(); }
+        }, 120);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        applyBg();
+        if (bgMp != null) {
+            try { bgMp.start(); } catch (Throwable ignore) {}
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (bgMp != null) {
+            try { if (bgMp.isPlaying()) bgMp.pause(); } catch (Throwable ignore) {}
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        releaseVideo();
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req == BgSkin.REQ_PICK && res == RESULT_OK && data != null && data.getData() != null) {
+            final Uri u = data.getData();
+            toast("正在导入背景…");
+            BgSkin.installUri(this, u, new Runnable() {
+                public void run() {
+                    applyBg();
+                    toast("背景已换成：" + BgSkin.label(PclHomeActivity.this));
+                }
+            });
+        }
+    }
+
+    // ================================================================= 背景层
+
+    /** 按 prefs 重新铺背景：图片降采样后当底，视频循环静音播放，上面盖一层白纱。 */
+    private void applyBg() {
+        if (bgBox == null) return;
+        BgSkin.ensureDefault(this);
+        bgBox.removeAllViews();
+        releaseVideo();
+        bgImage = null;
+        bgVideo = null;
+        bgKind = BgSkin.kind(this);
+        File f = bgKind == BgSkin.NONE ? null : BgSkin.current(this);
+        if (f == null) {
+            bgKind = BgSkin.NONE;
+            if (shell != null) shell.setBackgroundColor(PclUi.BG);
+            return;
+        }
+        if (shell != null) shell.setBackgroundColor(0x00000000);
+        FrameLayout.LayoutParams full = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
+        if (bgKind == BgSkin.IMAGE) {
+            bgImage = new ImageView(this);
+            bgImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            bgImage.setAlpha(0.94f);
+            bgBox.addView(bgImage, full);
+            loadImage(f);
+        } else {
+            bgVideo = new TextureView(this);
+            bgBox.addView(bgVideo, full);
+            final File vf = f;
+            bgVideo.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
+                public void onSurfaceTextureAvailable(android.graphics.SurfaceTexture st, int w, int h) {
+                    startVideo(vf, st);
+                }
+                public void onSurfaceTextureSizeChanged(android.graphics.SurfaceTexture st, int w, int h) {
+                    fitVideo();
+                }
+                public boolean onSurfaceTextureDestroyed(android.graphics.SurfaceTexture st) {
+                    releaseVideo();
+                    return true;
+                }
+                public void onSurfaceTextureUpdated(android.graphics.SurfaceTexture st) {}
+            });
+        }
+        bgBox.addView(new BgScrim(this), full);
+    }
+
+    private void loadImage(final File f) {
+        new Thread(new Runnable() {
+            public void run() {
+                Bitmap bmp = null;
+                try {
+                    BitmapFactory.Options probe = new BitmapFactory.Options();
+                    probe.inJustDecodeBounds = true;
+                    BitmapFactory.decodeFile(f.getAbsolutePath(), probe);
+                    int big = Math.max(probe.outWidth, probe.outHeight);
+                    int sample = 1;
+                    while (big / sample > 2400) sample *= 2;
+                    BitmapFactory.Options o = new BitmapFactory.Options();
+                    o.inSampleSize = sample;
+                    o.inPreferredConfig = Bitmap.Config.RGB_565;
+                    bmp = BitmapFactory.decodeFile(f.getAbsolutePath(), o);
+                } catch (Throwable ignore) {}
+                final Bitmap b = bmp;
+                ui.post(new Runnable() {
+                    public void run() {
+                        if (bgImage == null || b == null) return;
+                        bgImage.setImageBitmap(b);
+                    }
+                });
+            }
+        }, "bg-img").start();
+    }
+
+    private void startVideo(final File f, android.graphics.SurfaceTexture st) {
+        releaseVideo();
+        try {
+            bgMp = new MediaPlayer();
+            bgMp.setDataSource(f.getAbsolutePath());
+            bgMp.setSurface(new Surface(st));
+            bgMp.setLooping(true);
+            bgMp.setVolume(0f, 0f);
+            bgMp.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
+                public void onPrepared(MediaPlayer mp) {
+                    bgVidW = mp.getVideoWidth();
+                    bgVidH = mp.getVideoHeight();
+                    fitVideo();
+                    try { mp.start(); } catch (Throwable ignore) {}
+                }
+            });
+            bgMp.setOnErrorListener(new MediaPlayer.OnErrorListener() {
+                public boolean onError(MediaPlayer mp, int what, int extra) {
+                    releaseVideo();
+                    toast("这段视频播不了（编码不支持），换一个 mp4 试试");
+                    return true;
+                }
+            });
+            bgMp.prepareAsync();
+        } catch (Throwable t) {
+            releaseVideo();
+            toast("视频打不开：" + t.getMessage());
+        }
+    }
+
+    /** 视频铺法：素材比屏幕更宽（横屏素材放竖屏）就按宽度铺顶部、下面淡出；
+     *  否则等比放大到盖住整屏、多出的居中裁掉。 */
+    private void fitVideo() {
+        if (bgVideo == null || bgVidW <= 0 || bgVidH <= 0) return;
+        int bw = bgVideo.getWidth(), bh = bgVideo.getHeight();
+        if (bw <= 0 || bh <= 0) return;
+        float screen = (float) bw / bh;
+        float vid = (float) bgVidW / bgVidH;
+        if (vid > screen * 1.12f) {
+            int w = bw;
+            int h = Math.max(1, Math.round(bw / vid));
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h);
+            lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+            bgVideo.setLayoutParams(lp);
+            bgVideo.setScaleX(1f);
+            bgVideo.setScaleY(1f);
+            return;
+        }
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
+        bgVideo.setLayoutParams(lp);
+        float s = Math.max((float) bw / bgVidW, (float) bh / bgVidH);
+        bgVideo.setScaleX(s * bgVidW / bw);
+        bgVideo.setScaleY(s * bgVidH / bh);
+    }
+
+    private void releaseVideo() {
+        if (bgMp != null) {
+            try { bgMp.stop(); } catch (Throwable ignore) {}
+            try { bgMp.release(); } catch (Throwable ignore) {}
+            bgMp = null;
+        }
+        bgVidW = 0;
+        bgVidH = 0;
+    }
+
+    /** 背景上的白纱：顶部留一点画面，往下逐渐压成 #F4F8FD，保证卡片与文字清楚。 */
+    private static final class BgScrim extends View {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF r = new RectF();
+
+        BgScrim(android.content.Context c) { super(c); }
+
+        @Override protected void onDraw(Canvas c) {
+            float h = getHeight();
+            r.set(0, 0, getWidth(), h);
+            p.setShader(new LinearGradient(0, 0, 0, h,
+                    new int[]{0x26F4F8FD, 0x9CF4F8FD, 0xE6F4F8FD, 0xFFF4F8FD},
+                    new float[]{0f, 0.30f, 0.66f, 1f}, Shader.TileMode.CLAMP));
+            p.setStyle(Paint.Style.FILL);
+            c.drawRect(r, p);
+            p.setShader(null);
+        }
+    }
+
+
     // ================================================================= 外壳
 
     private void buildChrome() {
         LinearLayout root = PclUi.column(this);
         root.setBackgroundColor(PclUi.BG);
+        shell = root;
 
         // ---- 顶栏：品牌 + 三键
         LinearLayout bar = PclUi.row(this);
         bar.setPadding(PclUi.dp(this, 18), PclUi.dp(this, 14), PclUi.dp(this, 14), PclUi.dp(this, 10));
 
         LinearLayout brand = PclUi.row(this);
+        brand.setGravity(Gravity.CENTER_VERTICAL);
         TextView logo = PclUi.label(this, "Astra", 21, PclUi.BLUE, true);
         logo.setTypeface(Typeface.DEFAULT_BOLD);
-        TextView sub = PclUi.label(this, "  启动器 · 神秘复苏", 12, PclUi.MUTED, false);
-        brand.addView(logo);
-        brand.addView(sub);
+        logo.setSingleLine(true);
+        TextView sub = PclUi.label(this, "神秘复苏", 12, PclUi.MUTED, false);
+        sub.setSingleLine(true);
+        sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        brand.addView(logo, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        slp.leftMargin = PclUi.dp(this, 8);
+        brand.addView(sub, slp);
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         root.addView(bar, new LinearLayout.LayoutParams(
@@ -127,7 +365,15 @@ public class PclHomeActivity extends Activity {
         root.addView(sc, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        setContentView(root);
+        // 背景层在最底下：图片 / 视频 → 白纱 → 界面本体
+        host = new FrameLayout(this);
+        bgBox = new FrameLayout(this);
+        host.addView(bgBox, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        host.addView(root, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        setContentView(host);
+        applyBg();
     }
 
     private void showTab(int which) {
@@ -149,13 +395,38 @@ public class PclHomeActivity extends Activity {
     // ================================================================= 启动页
 
     private void pageHome() {
-        // ---- 整合包卡片
+        boolean wide = getResources().getConfiguration().orientation
+                == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        LinearLayout card = buildCard(wide);
+        LinearLayout actions = buildActions(wide);
+
+        if (wide) {
+            // 横屏照 PCL 的骨架：左边包信息卡，右边一竖列动作
+            LinearLayout row = PclUi.row(this);
+            row.setGravity(Gravity.TOP);
+            row.addView(card, new LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1.15f));
+            LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            alp.leftMargin = PclUi.dp(this, 14);
+            row.addView(actions, alp);
+            body.addView(row);
+        } else {
+            body.addView(card, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+            LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            alp.topMargin = PclUi.dp(this, 12);
+            body.addView(actions, alp);
+        }
+        refreshTexts();
+    }
+
+    private LinearLayout buildCard(boolean wide) {
         LinearLayout card = PclUi.column(this);
         card.setBackground(PclUi.card(this));
         int pad = PclUi.dp(this, 14);
         card.setPadding(pad, pad, pad, pad);
-        body.addView(card, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         coverBox = new FrameLayout(this);
         Cover cover = new Cover(this);
@@ -170,7 +441,7 @@ public class PclHomeActivity extends Activity {
         clp.bottomMargin = PclUi.dp(this, 14);
         coverBox.addView(cTag, clp);
         card.addView(coverBox, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, PclUi.dp(this, 132)));
+                LinearLayout.LayoutParams.MATCH_PARENT, PclUi.dp(this, wide ? 118 : 132)));
 
         LinearLayout nameRow = PclUi.row(this);
         LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
@@ -193,23 +464,19 @@ public class PclHomeActivity extends Activity {
         packHint = PclUi.label(this, "", 11, PclUi.MUTED, false);
         packHint.setPadding(0, PclUi.dp(this, 6), 0, 0);
         card.addView(packHint);
+        return card;
+    }
 
-        // ---- 启动游戏
+    private LinearLayout buildActions(boolean wide) {
+        LinearLayout box = PclUi.column(this);
         Button go = PclUi.button(this, "启动游戏", true);
         go.setTextSize(17);
-        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, PclUi.dp(this, 56));
-        glp.topMargin = PclUi.dp(this, 14);
         go.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { launchGame(); }
         });
-        body.addView(go, glp);
+        box.addView(go, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, PclUi.dp(this, wide ? 62 : 56)));
 
-        // ---- 版本选择 / 版本设置
-        LinearLayout two = PclUi.row(this);
-        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        tlp.topMargin = PclUi.dp(this, 10);
         Button pick = PclUi.button(this, "版本选择", false);
         Button cfg = PclUi.button(this, "版本设置", false);
         pick.setOnClickListener(new View.OnClickListener() {
@@ -218,22 +485,35 @@ public class PclHomeActivity extends Activity {
         cfg.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { sheetSettings(); }
         });
-        LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(
-                0, PclUi.dp(this, 48), 1f);
-        two.addView(pick, half);
-        LinearLayout.LayoutParams half2 = new LinearLayout.LayoutParams(
-                0, PclUi.dp(this, 48), 1f);
-        half2.leftMargin = PclUi.dp(this, 10);
-        two.addView(cfg, half2);
-        body.addView(two, tlp);
+
+        if (wide) {
+            LinearLayout.LayoutParams one = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, PclUi.dp(this, 48));
+            one.topMargin = PclUi.dp(this, 10);
+            box.addView(pick, one);
+            LinearLayout.LayoutParams two2 = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, PclUi.dp(this, 48));
+            two2.topMargin = PclUi.dp(this, 10);
+            box.addView(cfg, two2);
+        } else {
+            LinearLayout two = PclUi.row(this);
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            tlp.topMargin = PclUi.dp(this, 10);
+            two.addView(pick, new LinearLayout.LayoutParams(0, PclUi.dp(this, 48), 1f));
+            LinearLayout.LayoutParams half2 = new LinearLayout.LayoutParams(
+                    0, PclUi.dp(this, 48), 1f);
+            half2.leftMargin = PclUi.dp(this, 10);
+            two.addView(cfg, half2);
+            box.addView(two, tlp);
+        }
 
         TextView foot = PclUi.label(this,
-                "排序以游戏内为准 · 你在游戏里改过排序会自动收进来，并刷新「"
+                "排序以游戏内为准 · 游戏里改过会自动收进来，并刷新「"
                         + OrderBook.defaultName(this) + "」", 11, PclUi.MUTED, false);
         foot.setPadding(0, PclUi.dp(this, 12), 0, 0);
-        body.addView(foot);
-
-        refreshTexts();
+        box.addView(foot);
+        return box;
     }
 
     /** 封面：蓝白渐变 + 细斜纹，纯自绘，不依赖任何图片资源。 */
@@ -380,6 +660,9 @@ public class PclHomeActivity extends Activity {
         });
 
         body.addView(section("其它"));
+        entry("主页背景", "传图片或视频当背景 · 当前：" + BgSkin.label(this), new Runnable() {
+            public void run() { sheetBackground(); }
+        });
         entry("旧版界面", "原来的全功能面板（导入、路径、日志等）", new Runnable() {
             public void run() { open(AstraHubActivity.class); }
         });
@@ -537,6 +820,7 @@ public class PclHomeActivity extends Activity {
         final String[] items = {
                 "模组排序（默认排序 / 另存 / 重命名）",
                 "语言（简体中文）",
+                "主页背景（图片 / 视频）",
                 "内存档位",
                 "整合包信息与版本",
                 "兼容诊断",
@@ -549,15 +833,266 @@ public class PclHomeActivity extends Activity {
                         switch (w) {
                             case 0: open(OrderBookActivity.class); break;
                             case 1: languageDialog(); break;
-                            case 2: toast("内存档位在旧版界面「路径设置」里，已自动按机型分配"); break;
-                            case 3: infoDialog(); break;
-                            case 4: open(CompatActivity.class); break;
+                            case 2: sheetBackground(); break;
+                            case 3: toast("内存档位在旧版界面「路径设置」里，已自动按机型分配"); break;
+                            case 4: infoDialog(); break;
+                            case 5: open(CompatActivity.class); break;
                             default: open(AstraHubActivity.class); break;
                         }
                     }
                 })
                 .setNegativeButton("关闭", null)
                 .show();
+    }
+
+    // ================================================================= 背景设置
+
+    private void sheetBackground() {
+        LinearLayout col = PclUi.column(this);
+        int pad = PclUi.dp(this, 20);
+        col.setPadding(pad, PclUi.dp(this, 6), pad, 0);
+
+        TextView now = PclUi.label(this, "当前：" + BgSkin.label(this), 13, PclUi.TEXT, true);
+        col.addView(now);
+        TextView tip = PclUi.label(this,
+                "支持图片（jpg / png / webp）和视频（mp4 / webm 等）。"
+                        + "选好后会拷进启动器自己的目录，原文件删了也不影响；"
+                        + "视频循环静音播放，随时可以来这里换。", 11, PclUi.MUTED, false);
+        tip.setPadding(0, PclUi.dp(this, 8), 0, PclUi.dp(this, 14));
+        col.addView(tip);
+
+        Button a = PclUi.button(this, "用系统文件选择器挑（相册 / 文件）", false);
+        a.setTextSize(14);
+        a.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                dismissSheet();
+                BgSkin.openPicker(PclHomeActivity.this);
+            }
+        });
+        col.addView(a, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, PclUi.dp(this, 46)));
+
+        Button b = PclUi.button(this, "从本机 Download / Pictures 挑", false);
+        b.setTextSize(14);
+        b.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                dismissSheet();
+                pickFromDisk();
+            }
+        });
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, PclUi.dp(this, 46));
+        blp.topMargin = PclUi.dp(this, 8);
+        col.addView(b, blp);
+
+        Button c = PclUi.button(this, "恢复内置默认（神秘复苏）", false);
+        c.setTextSize(14);
+        c.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                dismissSheet();
+                if (BgSkin.installAssetDefault(PclHomeActivity.this)) {
+                    applyBg();
+                    toast("已恢复内置默认背景");
+                } else {
+                    toast("内置背景读取失败");
+                }
+            }
+        });
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, PclUi.dp(this, 46));
+        clp.topMargin = PclUi.dp(this, 8);
+        col.addView(c, clp);
+
+        Button d = PclUi.button(this, "不要背景（纯蓝白）", false);
+        d.setTextSize(14);
+        d.setTextColor(PclUi.MUTED);
+        d.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                dismissSheet();
+                BgSkin.clear(PclHomeActivity.this);
+                applyBg();
+                toast("背景已清掉，回到纯蓝白");
+            }
+        });
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, PclUi.dp(this, 46));
+        dlp.topMargin = PclUi.dp(this, 8);
+        col.addView(d, dlp);
+
+        bgSheet = new AlertDialog.Builder(this)
+                .setTitle("主页背景")
+                .setView(col)
+                .setNegativeButton("关闭", null)
+                .create();
+        bgSheet.show();
+    }
+
+    private AlertDialog bgSheet;
+
+    private void dismissSheet() {
+        try {
+            if (bgSheet != null && bgSheet.isShowing()) bgSheet.dismiss();
+        } catch (Throwable ignore) {}
+        bgSheet = null;
+    }
+
+    private void pickFromDisk() {
+        final List<File> files = BgSkin.inbox(this);
+        if (files.isEmpty()) {
+            if (!BgSkin.hasAllFiles()) {
+                new AlertDialog.Builder(this)
+                        .setTitle("还没给「所有文件访问」")
+                        .setMessage("这个入口要读手机里的 Download、Pictures 等目录，"
+                                + "需要「所有文件访问」权限。\n\n"
+                                + "不想开权限也可以直接用上面那条「系统文件选择器」，"
+                                + "那条不需要任何权限。")
+                        .setPositiveButton("去开启", new DialogInterface.OnClickListener() {
+                            public void onClick(DialogInterface d, int w) { BgSkin.askAllFiles(PclHomeActivity.this); }
+                        })
+                        .setNegativeButton("算了", null)
+                        .show();
+                return;
+            }
+            new AlertDialog.Builder(this)
+                    .setTitle("主页背景")
+                    .setMessage("Download、Pictures、DCIM/Camera、Movies 里没找到图片或视频。"
+                            + "\n\n可以把文件先放进手机的 Download 文件夹，再回来点这里；"
+                            + "或者直接用上面那条「系统文件选择器」。")
+                    .setNegativeButton("关闭", null)
+                    .show();
+            return;
+        }
+        showPickList(files);
+    }
+
+    /** 带缩略图预览的挑选列表：图片解码缩略图，视频抽第一帧当封面。 */
+    private void showPickList(final List<File> files) {
+        LinearLayout col = PclUi.column(this);
+        col.setPadding(PclUi.dp(this, 4), PclUi.dp(this, 4), PclUi.dp(this, 4), PclUi.dp(this, 4));
+
+        ScrollView sc = new ScrollView(this);
+        final LinearLayout list = PclUi.column(this);
+        sc.addView(list, new ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
+
+        final List<ImageView> thumbs = new ArrayList<ImageView>();
+        for (int i = 0; i < files.size(); i++) {
+            final int idx = i;
+            final File f = files.get(i);
+            LinearLayout row = PclUi.row(this);
+            row.setBackground(PclUi.round(PclUi.CARD, PclUi.LINE, 10, this));
+            int pad = PclUi.dp(this, 8);
+            row.setPadding(pad, pad, pad, pad);
+
+            ImageView iv = new ImageView(this);
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            iv.setBackground(PclUi.round(PclUi.BLUE_SOFT, 0, 8, this));
+            thumbs.add(iv);
+            int side = PclUi.dp(this, 56);
+            row.addView(iv, new LinearLayout.LayoutParams(side, side));
+
+            LinearLayout text = PclUi.column(this);
+            TextView nm = PclUi.label(this, f.getName(), 13, PclUi.TEXT, true);
+            nm.setSingleLine(true);
+            nm.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+            TextView meta = PclUi.label(this,
+                    BgSkin.fmt(f.length()) + " · " + (BgSkin.isVid(f.getName()) ? "视频" : "图片")
+                            + " · " + f.getParentFile().getName(),
+                    11, PclUi.MUTED, false);
+            meta.setPadding(0, PclUi.dp(this, 4), 0, 0);
+            text.addView(nm);
+            text.addView(meta);
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            tlp.leftMargin = PclUi.dp(this, 10);
+            row.addView(text, tlp);
+
+            row.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    dismissSheet();
+                    toast("正在导入背景…");
+                    BgSkin.installFile(PclHomeActivity.this, files.get(idx), new Runnable() {
+                        public void run() {
+                            applyBg();
+                            toast("背景已换成：" + BgSkin.label(PclHomeActivity.this));
+                        }
+                    });
+                }
+            });
+
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            rlp.bottomMargin = PclUi.dp(this, 6);
+            list.addView(row, rlp);
+        }
+
+        col.addView(sc, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, PclUi.dp(this, 420)));
+
+        bgSheet = new AlertDialog.Builder(this)
+                .setTitle("挑一个做背景（" + files.size() + " 个）")
+                .setView(col)
+                .setNegativeButton("关闭", null)
+                .create();
+        bgSheet.show();
+
+        // 缩略图后台逐张出，避免 60 个文件把主线程堵住
+        new Thread(new Runnable() {
+            public void run() {
+                for (int i = 0; i < files.size(); i++) {
+                    final Bitmap b = thumbOf(files.get(i));
+                    if (b == null) continue;
+                    final ImageView iv = thumbs.get(i);
+                    ui.post(new Runnable() {
+                        public void run() { iv.setImageBitmap(b); }
+                    });
+                }
+            }
+        }, "bg-thumbs").start();
+    }
+
+    private Bitmap thumbOf(File f) {
+        try {
+            if (BgSkin.isVid(f.getName())) {
+                android.media.MediaMetadataRetriever r = new android.media.MediaMetadataRetriever();
+                try {
+                    r.setDataSource(f.getAbsolutePath());
+                    Bitmap b = r.getFrameAtTime(500000L,
+                            android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+                    return scaleThumb(b);
+                } finally {
+                    try { r.release(); } catch (Throwable ignore) {}
+                }
+            }
+            BitmapFactory.Options probe = new BitmapFactory.Options();
+            probe.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(f.getAbsolutePath(), probe);
+            int big = Math.max(probe.outWidth, probe.outHeight);
+            int sample = 1;
+            while (big / sample > 400) sample *= 2;
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inSampleSize = sample;
+            o.inPreferredConfig = Bitmap.Config.RGB_565;
+            return scaleThumb(BitmapFactory.decodeFile(f.getAbsolutePath(), o));
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private Bitmap scaleThumb(Bitmap src) {
+        if (src == null) return null;
+        int side = PclUi.dp(this, 56);
+        try {
+            int min = Math.min(src.getWidth(), src.getHeight());
+            Bitmap cut = Bitmap.createBitmap(src,
+                    (src.getWidth() - min) / 2, (src.getHeight() - min) / 2, min, min);
+            Bitmap out = Bitmap.createScaledBitmap(cut, side, side, true);
+            if (out != cut) cut.recycle();
+            if (out != src) src.recycle();
+            return out;
+        } catch (Throwable t) {
+            return src;
+        }
     }
 
     private void languageDialog() {
