@@ -144,29 +144,14 @@ final class OrderSync {
                 if (read(stamp(host)) != null) mark(host);
                 return;
             }
-            String title = d.reordered ? "游戏内排序变了" : "游戏里的模组列表变了";
-            StringBuilder msg = new StringBuilder();
-            msg.append("游戏内：").append(d.inGame.size()).append(" 个启用\n");
-            msg.append("启动器记录：").append(d.local.size()).append(" 个启用\n\n");
-            if (!d.added.isEmpty()) msg.append("游戏里新开：").append(brief(d.added)).append('\n');
-            if (!d.removed.isEmpty()) msg.append("游戏里关掉：").append(brief(d.removed)).append('\n');
-            if (d.reordered) msg.append("顺序和你上次保存的不一样。\n");
-            msg.append("\n要把游戏内这套排序保存下来，以后启动就用它吗？");
-            P5.dlg(host)
-                    .setTitle(title)
-                    .setMessage(msg.toString())
-                    .setPositiveButton("保存并启用", new DialogInterface.OnClickListener() {
-                        public void onClick(DialogInterface dlg, int w) {
-                            if (adopt(host)) toast(host, "已采用游戏内排序（" + d.inGame.size() + " 个）");
-                            else toast(host, "读不到 activeMods，没有保存");
-                        }
-                    })
-                    .setNegativeButton("先不管", new DialogInterface.OnClickListener() {
-                        public void onClick(DialogInterface dlg, int w) {
-                            write(dismiss(host), sg + "\n", null);
-                        }
-                    })
-                    .show();
+            // 11.0：游戏内排序优先级最高 —— 不再弹窗问，直接采用，并顺手刷新「默认排序」快照。
+            // 玩家在游戏里拖过的顺序，下次进启动器就是当前排序，整合包自带的排序不再抢回去。
+            if (d.inGame.isEmpty()) return;
+            if (adopt(host)) {
+                OrderBook.auto(host);
+                toast(host, "已采用游戏内排序 " + d.inGame.size() + " 个 · 已更新「"
+                        + OrderBook.defaultName(host) + "」");
+            }
         } catch (Throwable t) {
             AstraLog.event(host, "order sync check failed · " + t);
         }
@@ -247,8 +232,15 @@ final class OrderSync {
         }
     }
 
-    private static void toast(Activity a, String s) {
-        try { Toast.makeText(a, s, Toast.LENGTH_SHORT).show(); } catch (Throwable ignore) {}
+    private static void toast(final Activity a, final String s) {
+        if (a == null) return;
+        try {
+            a.runOnUiThread(new Runnable() {
+                public void run() {
+                    try { Toast.makeText(a, s, Toast.LENGTH_SHORT).show(); } catch (Throwable ignore) {}
+                }
+            });
+        } catch (Throwable ignore) {}
     }
 
     static String fmt(List<String> l) {

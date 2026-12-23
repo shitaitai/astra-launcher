@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "keyId": "astra-1",
-  "issued": "2026-12-08T01:20:35Z",
+  "issued": "2026-12-08T09:28:15Z",
   "patches": [
     {
       "id": "p261206-abae",
@@ -13,6 +13,28 @@
       "rollout": 100,
       "title": "开启压缩包宽容读取",
       "created": "2026-12-08T01:20:35Z"
+    },
+    {
+      "id": "p261208-ee69",
+      "file": "p261208-ee69.json",
+      "sha256": "83bbcbfc3e22e5a572ba894366d36d1a03ceac682efbeb792efe5df8ddc363f0",
+      "sig": "fY2RT3OGiLHWWLgrNWEYZsdR2HUVXUCdWitk7UAaQ6jI25WnvJ4D02F+7+n8mZdvZeVvxLLJF0yXjaOosiXojT8q7CS8re1LaDNYY6Y6dyoHcmNclU8ITn5d+wsVqlakXQgkm0neefAg4R0SaMP/HtFoXji/676/x3itWVv1KeQCMITZa0KkElqkGmB3v8zeXTbY4lMtnllNHxkjgMrgFv2kxU7jfX2Aq7zYwjiUXc1s45fZdTk0Wv1cXv7pjowoY/AMw4sMAczVSfooBaIE7r25ZJdOIpg76tVPLs0+idT/L5cdNyElB2w5XloYgmsUjyt4S+UyjxPyStE1XuwjkQ==",
+      "minVc": 97,
+      "maxVc": 97,
+      "rollout": 100,
+      "title": "导入进度待确认",
+      "created": "2026-12-08T09:28:12Z"
+    },
+    {
+      "id": "p261207-a82a",
+      "file": "p261207-a82a.json",
+      "sha256": "1aaca2d269790ddfddd1921268f9c0dccee15faa31cfe50933e024c1dc884937",
+      "sig": "DgZi9VAJAw9vIJH1ILfRBFtynERTk+CZKdKaM2z/uaLsn51RFP/LvuuD3PmyPG0gUx1j+6l46xRbRjZIlHvP5lT4vkq2/Q9RByUpypn1Bfr2ve1kp5meYf86+r88Ul71luIE4URMbRbaCfQGBSy1XVylNwCzzqRM0lsAEhbWX9voOdWScPvZzsXU/CB83YYCfstDp/eIDN8WEeorUA2jATkJFYgzKg69OnCCJ4QfR6MYlcSiku8VM3mFpWbFPxfscplQ7UbarXI85BQ9B0fcR9WimtCrSBEhjr96d8FCLVB+5G6BURlcSD7NEJqv4FGodxMPIxgHHcaftWi5crKJGw==",
+      "minVc": 97,
+      "maxVc": 97,
+      "rollout": 100,
+      "title": "内存上限超配",
+      "created": "2026-12-08T09:28:15Z"
     }
   ]
 }

@@ -124,29 +124,43 @@ final class QuietFix {
 
     private static void version(Context ctx, File ext) {
         File ver = new File(ext, "game/Version.txt");
-        if (!ver.isFile()) return;
-        // 裁判是移植底座自己写死的版本常量；对齐它，而不是对齐玩家导入的游戏版本。
-        String want = read(new File(ext, BASE_FILE)).trim();
-        if (want.length() == 0) {
-            want = dllVersion(new File(ext, "game/PortMobile.dll"));
-            if (want != null) noteBase(ext, want);
-        }
-        if (want == null || want.length() == 0) {
-            File legacy = new File(ext, "setup/version.txt");
-            if (legacy.isFile()) want = findVersion(read(legacy));
-        }
-        if (want == null || want.length() == 0) return;
-        String cur = read(ver);
-        if (cur.contains(want)) return;
+        // 11.0：玩家实际导入的那份游戏版本才是唯一真相。
+        // 10.x 这里会把 1.7.4982 改写成底座记录里的 1.7.4976，和整合包里模组的
+        // supportedVersions 对不上，进游戏整片报红 —— 现在只在文件缺失时补一份，绝不改回去。
+        String g = VerAlign.game(ext);
+        // 修旧账：10.x 会把 Version.txt 改成底座版本，原值留在 Version.txt.bak 里。
+        // 这里一次性还原成玩家真正导入的那个版本，否则老用户升级上来依旧是错的版本号。
         File bak = new File(ver.getParentFile(), "Version.txt.bak");
-        try {
-            if (!bak.exists()) write(bak, cur);
-            String next = cur.replaceFirst("\\d+\\.\\d+\\.\\d+", want);
-            if (next.equals(cur)) next = want;
-            write(ver, next);
-            PackRecover.note(ctx, "quiet: Version.txt 静默对齐 → " + want);
-        } catch (Throwable th) {
-            PackRecover.note(ctx, "quiet: Version.txt 对齐失败 " + th);
+        if (ver.isFile() && bak.isFile()) {
+            String bv = findVersion(read(bak));
+            String cv = findVersion(read(ver));
+            if (bv != null && cv != null && !bv.equals(cv)) {
+                try {
+                    write(ver, read(bak));
+                    VerAlign.remember(ext, bv);
+                    PackRecover.note(ctx, "quiet: 版本号被旧版改坏，已按原值还原 → " + bv);
+                    g = bv;
+                } catch (Throwable th) {
+                    PackRecover.note(ctx, "quiet: 版本号还原失败 " + th);
+                }
+            }
+        }
+        if (!ver.isFile()) {
+            if (g == null) return;
+            try {
+                write(ver, g);
+                PackRecover.note(ctx, "quiet: Version.txt 缺失，按实际游戏版本补 " + g);
+            } catch (Throwable th) {
+                PackRecover.note(ctx, "quiet: Version.txt 补写失败 " + th);
+            }
+            return;
+        }
+        if (g != null) VerAlign.remember(ext, g);
+        String cur = read(ver);
+        if (g != null && !cur.contains(g)) {
+            // 只提示，不动文件：让玩家知道版本不一致，而不是被偷偷改成另一个号
+            PackRecover.note(ctx, "quiet: 版本不一致 · Version.txt=" + findVersion(cur)
+                    + " 实际游戏=" + g + "（保持原样，不改写）");
         }
     }
 
@@ -206,8 +220,18 @@ final class QuietFix {
             next = s.replaceAll("<LanguageName>[^<]*</LanguageName>",
                     "<LanguageName>" + lang + "</LanguageName>");
         } else if (s.contains("<languageData>")) {
-            next = s.replaceAll("<languageData>[^<]*</languageData>",
-                    "<languageData>" + lang + "</languageData>");
+            // 1.4 起 languageData 里嵌的是 <langFolderName>；直接把名字当文本塞进去，
+            // 游戏解析不出来就整套退回英文 —— 这就是「简中选不上」最常见的一种坏档。
+            int at = s.indexOf("<languageData>");
+            int end = s.indexOf("</languageData>", at);
+            String inner = end > at ? s.substring(at + 14, end) : "";
+            if (inner.contains("<langFolderName>")) {
+                next = s.replaceAll("<langFolderName>[^<]*</langFolderName>",
+                        "<langFolderName>" + lang + "</langFolderName>");
+            } else if (end > at) {
+                next = s.substring(0, at + 14) + "\n    <langFolderName>" + lang
+                        + "</langFolderName>" + s.substring(end);
+            }
         } else {
             int at = s.indexOf('>');
             if (at > 0) {
@@ -229,8 +253,7 @@ final class QuietFix {
     /**
      * 语言目录的真实名字。RimWorld 的目录叫「ChineseSimplified (简体中文)」，
      * 只写 ChineseSimplified 会匹配不上，游戏就悄悄退回英文——必须先探测再写。
-     */
-    private static String langFolder(File ext) {
+     */    private static String langFolder(File ext) {
         File data = new File(ext, "game/Data");
         File[] packs = data.listFiles();
         if (packs != null) {
@@ -244,6 +267,18 @@ final class QuietFix {
             }
         }
         return LANG;
+    }
+
+    // ------------------------------------------------------- 11.0 对外入口（主页「版本设置 → 语言」用）
+
+    /** 当前会被写进 Prefs.xml 的语言目录名。 */
+    static String langFolderPublic(File ext) {
+        try { return langFolder(ext); } catch (Throwable t) { return LANG; }
+    }
+
+    /** 手动重写一次语言配置（玩家点「重新写入」时调用）。 */
+    static void lockLanguagePublic(Context ctx, File ext) {
+        try { language(ctx, ext); } catch (Throwable ignore) {}
     }
 
     // ------------------------------------------------------------------ 模组
@@ -507,7 +542,8 @@ final class QuietFix {
         noteBase(ext, dv);
         // 弹窗里的「你的游戏是 X」读的是游戏本体自己的版本，不是 Version.txt；
         // 所以只改 Version.txt 治不了它，必须把 DLL 里写死的底座常量改成 X（等长 UTF-16，PE 结构不动）。
-        String gameVer = findVersion(read(new File(ext, "game/Version.txt.bak")));
+        String gameVer = VerAlign.game(ext);
+        if (gameVer == null) gameVer = findVersion(read(new File(ext, "game/Version.txt.bak")));
         if (gameVer == null || gameVer.equals(dv)) return;
         if (gameVer.length() != dv.length()) return;
         try {

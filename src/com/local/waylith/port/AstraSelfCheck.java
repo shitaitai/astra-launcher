@@ -130,7 +130,8 @@ final class AstraSelfCheck {
             }
         }
 
-        // 3) 版本线对齐检查
+        // 3) 版本线检查（11.0：只记录、不硬改。硬编码 1.7.4982 会让导入 1.7.4995 的玩家
+        //    每次启动都被改版本号，模组 supportedVersions 对不上 → 进游戏整片报红）
         File ver = findVersionFile(ext);
         if (ver != null) {
             String v = "";
@@ -139,10 +140,9 @@ final class AstraSelfCheck {
             } catch (Throwable ignore) {}
             sb.append(" · version ").append(v);
             String num = firstVersion(v);
-            if (num != null && !num.startsWith("1.7.4982")) {
-                sb.append(" · 与底座 1.7.4982 不一致 → 已静默对齐");
-                autoAlign(ver, v);
-            }
+            if (num != null) VerAlign.remember(ext, num);
+            String conflict = VerAlign.conflict(ext);
+            if (conflict != null) sb.append(" · ").append(conflict);
         }
         return sb.toString();
     }
