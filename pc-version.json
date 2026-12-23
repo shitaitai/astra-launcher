@@ -1,0 +1,10 @@
+{
+  "version": "1.7.1",
+  "exe": "https://github.com/shitaitai/astra-launcher/releases/download/pc-v1.7.1/astra-pc-1.7.1.exe",
+  "size": 87904768,
+  "sha256": "c379dcf84251b136e8cf58708625bfa21921189401d954d7929c1c66790e693f",
+  "date": "2026-12-24",
+  "changelog": "野包兼容：第三方启动器打的整合包拖进来就能装，不再只认 ZOGOS 令牌\n野包体检：导入前先打分，列出缺排序 / 带 exe / 没有工坊 ID 等问题\n结构上报：认不出结构的包，一键把目录清单交给发布台留档，方便后续补兼容\n检查更新：主页底部版本标签可自检，下载后自动替换并重启\n修正大包探测把压缩包自身路径当成包内路径的问题",
+  "minVersion": "1.6.0",
+  "channel": "pc"
+}
