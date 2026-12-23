@@ -27,6 +27,7 @@ import android.widget.ImageView;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
+import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -912,7 +913,7 @@ public class PclHomeActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         col.addView(sc, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, PclUi.dp(this, 400)));
+                LinearLayout.LayoutParams.MATCH_PARENT, listH(400)));
 
         bgSheet = new AlertDialog.Builder(this)
                 .setTitle("版本选择（" + list.size() + " 个整合包）")
@@ -939,6 +940,15 @@ public class PclHomeActivity extends Activity {
                 }
             });
         }
+    }
+
+    /** 弹层里可滚动列表的高度：竖屏给足 wantDp，横屏按屏幕实际高度收，超出去就滑不动了。 */
+    private int listH(int wantDp) {
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int hDp = (int) (dm.heightPixels / dm.density);
+        int cap = hDp - 175;                       // 标题 + 按钮 + 系统留白
+        int keep = Math.min(wantDp, cap);
+        return PclUi.dp(this, Math.max(140, keep));
     }
 
     /** 版本选择里的一行：56dp 图标 + 包名 + 版本/模组信息 + 标签。 */
@@ -1231,7 +1241,7 @@ public class PclHomeActivity extends Activity {
         }
 
         col.addView(sc, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, PclUi.dp(this, 420)));
+                LinearLayout.LayoutParams.MATCH_PARENT, listH(420)));
 
         bgSheet = new AlertDialog.Builder(this)
                 .setTitle("挑一个做背景（" + files.size() + " 个）")
