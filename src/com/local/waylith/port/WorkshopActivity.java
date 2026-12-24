@@ -1,6 +1,8 @@
 package com.local.waylith.port;
 
 import android.app.Activity;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -11,10 +13,14 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -70,12 +76,23 @@ public class WorkshopActivity extends Activity {
 
     private final List<Item> items = new ArrayList<Item>();
     private final Map<String, File> localIds = new HashMap<String, File>();
+    private final Map<String, Bitmap> covers = new HashMap<String, Bitmap>();
+
+    private EditText qInput;
+    private String verFilter = "1.7";
+    private String sortMode = "hot";
+    private final Map<String, TextView> verChips = new HashMap<String, TextView>();
+    private final Map<String, TextView> sortChips = new HashMap<String, TextView>();
+    private volatile String relayBaseCache = "";
 
     static final class Item {
         String id;
         String title = "";
+        String preview = "";
+        String tags = "";
         long size = -1;
         long updated = -1;
+        int subs = -1;
         boolean installed;
         boolean working;
         String note;
@@ -148,12 +165,107 @@ public class WorkshopActivity extends Activity {
 
         root.addView(head);
 
+        // 横屏窗口只有 354dp 高，键盘一弹就把下面的输入框挤出屏幕；
+        // 整页放进一个 ScrollView，聚焦到哪个框就自动滚到哪。
+        ScrollView pageSv = new ScrollView(this);
+        pageSv.setFillViewport(true);
+        LinearLayout.LayoutParams psvlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+        root.addView(pageSv, psvlp);
+
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        pageSv.addView(page);
+
         TextView hint = new TextView(this);
-        hint.setText("粘工坊链接或 id → 查询 → 「直下」直接装进 game/Mods。直下走电脑上的中转（电脑跑 astra_workshop_relay.py，手机同一 WiFi 填电脑地址）；中转连不上就退回导出 steamcmd 脚本。");
+        hint.setText("搜名字就能出封面和版本标签，认准 1.7 再用。「直下」把模组直接装进 game/Mods（走电脑中转）；没有中转就退回下面粘 id 导出 steamcmd 脚本。");
         hint.setTextColor(C_SUB);
         hint.setTextSize(12);
         hint.setPadding(dp(18), dp(8), dp(18), dp(4));
-        root.addView(hint);
+        page.addView(hint);
+
+        // ---- 搜索条：关键词 + 搜索
+        LinearLayout searchRow = new LinearLayout(this);
+        searchRow.setOrientation(LinearLayout.HORIZONTAL);
+        searchRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams srp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        srp.leftMargin = dp(16);
+        srp.rightMargin = dp(16);
+        srp.topMargin = dp(2);
+
+        qInput = new EditText(this);
+        qInput.setHint("搜模组名 / 关键词，留空看热门榜");
+        qInput.setHintTextColor(0xFF52647a);
+        qInput.setTextColor(C_TEXT);
+        qInput.setTextSize(13);
+        qInput.setSingleLine(true);
+        qInput.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        qInput.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            public boolean onEditorAction(TextView v, int actionId, android.view.KeyEvent e) {
+                boolean enter = e != null && e.getKeyCode() == android.view.KeyEvent.KEYCODE_ENTER;
+                boolean act = actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+                        || actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+                        || actionId == android.view.inputmethod.EditorInfo.IME_ACTION_GO;
+                if (enter || act) {
+                    hideKeyboard();
+                    runSearch(v.getText().toString().trim(), sortMode, verFilter);
+                    return true;
+                }
+                return false;
+            }
+        });
+        qInput.setBackground(P5.slant(this, P5.BLACK, P5.LINE, 1.2f, 6));
+        searchRow.addView(qInput, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        Button go = mkBtn("搜索", C_ACCENT, 0xFF04222A);
+        go.setTextSize(13);
+        go.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                hideKeyboard();
+                runSearch(qInput.getText().toString().trim(), sortMode, verFilter);
+            }
+        });
+        LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        gp.leftMargin = dp(8);
+        searchRow.addView(go, gp);
+        page.addView(searchRow, srp);
+
+        // ---- 筛选条：热门/最新/评分 + 版本
+        LinearLayout chips = new LinearLayout(this);
+        chips.setOrientation(LinearLayout.HORIZONTAL);
+        chips.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        clp.leftMargin = dp(16);
+        clp.rightMargin = dp(16);
+        clp.topMargin = dp(4);
+        chips.addView(chip("热门", "sort", "hot"), chipLp());
+        chips.addView(chip("最新", "sort", "new"), chipLp());
+        chips.addView(chip("评分", "sort", "top"), chipLp());
+        TextView gap = new TextView(this);
+        gap.setText("  ");
+        gap.setTextSize(11);
+        chips.addView(gap);
+        chips.addView(chip("1.7", "ver", "1.7"), chipLp());
+        chips.addView(chip("1.6", "ver", "1.6"), chipLp());
+        chips.addView(chip("1.5", "ver", "1.5"), chipLp());
+        chips.addView(chip("全部", "ver", ""), chipLp());
+        page.addView(chips, clp);
+        restyleChips();
+
+        LinearLayout tools = new LinearLayout(this);
+        tools.setOrientation(LinearLayout.VERTICAL);
+        tools.setPadding(0, dp(10), 0, 0);
+
+        TextView toolsHead = new TextView(this);
+        toolsHead.setText("手动 / 兜底：粘 id 查、导出 steamcmd 脚本");
+        toolsHead.setTextColor(P5.DIM);
+        toolsHead.setTextSize(11);
+        toolsHead.setPadding(dp(18), dp(6), dp(18), dp(2));
+        tools.addView(toolsHead);
 
         input = new EditText(this);
         input.setHint("https://steamcommunity.com/sharedfiles/filedetails/?id=2009463077");
@@ -168,7 +280,7 @@ public class WorkshopActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         ilp.leftMargin = dp(16);
         ilp.rightMargin = dp(16);
-        root.addView(input, ilp);
+        tools.addView(input, ilp);
 
         proxyInput = new EditText(this);
         proxyInput.setHint("（可选）代理前缀，例如 https://你的代理/?url=");
@@ -182,7 +294,7 @@ public class WorkshopActivity extends Activity {
         plp.leftMargin = dp(16);
         plp.rightMargin = dp(16);
         plp.topMargin = dp(4);
-        root.addView(proxyInput, plp);
+        tools.addView(proxyInput, plp);
 
         LinearLayout relayRow = new LinearLayout(this);
         relayRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -214,7 +326,7 @@ public class WorkshopActivity extends Activity {
             public void onClick(View v) { testRelay(); }
         });
 
-        root.addView(relayRow, rlp);
+        tools.addView(relayRow, rlp);
 
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
@@ -248,28 +360,24 @@ public class WorkshopActivity extends Activity {
         });
         bar.addView(clr, lp(0.7f));
 
-        root.addView(bar);
-
-        ScrollView sv = new ScrollView(this);
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
-        root.addView(sv, slp);
-
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(dp(14), dp(6), dp(14), dp(10));
-        sv.addView(col);
+        tools.addView(bar);
 
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
-        col.addView(list);
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        llp.leftMargin = dp(14);
+        llp.rightMargin = dp(14);
+        llp.topMargin = dp(6);
+        page.addView(list, llp);
+        page.addView(tools);
 
         scriptPreview = new TextView(this);
         scriptPreview.setTextColor(C_SUB);
         scriptPreview.setTextSize(11);
         scriptPreview.setTextIsSelectable(true);
-        scriptPreview.setPadding(0, dp(14), 0, 0);
-        col.addView(scriptPreview);
+        scriptPreview.setPadding(dp(14), dp(14), dp(14), dp(10));
+        page.addView(scriptPreview);
 
         setContentView(root);
     }
@@ -295,6 +403,176 @@ public class WorkshopActivity extends Activity {
     }
 
     // =====================================================================
+    private TextView chip(String text, final String kind, final String val) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextSize(12);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(dp(12), dp(5), dp(12), dp(5));
+        if ("sort".equals(kind)) sortChips.put(val, t);
+        else verChips.put(val, t);
+        t.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if ("sort".equals(kind)) sortMode = val;
+                else verFilter = val;
+                restyleChips();
+                String q = qInput == null || qInput.getText() == null ? "" : qInput.getText().toString().trim();
+                runSearch(q, sortMode, verFilter);
+            }
+        });
+        return t;
+    }
+
+    private LinearLayout.LayoutParams chipLp() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.rightMargin = dp(6);
+        return lp;
+    }
+
+    private void restyleChips() {
+        for (Map.Entry<String, TextView> e : sortChips.entrySet()) {
+            boolean on = e.getKey().equals(sortMode);
+            e.getValue().setTextColor(on ? P5.WHITE : C_SUB);
+            e.getValue().setBackground(P5.slant(this, on ? P5.RED : P5.BLACK,
+                    on ? 0 : P5.LINE, 1.2f, 6));
+        }
+        for (Map.Entry<String, TextView> e : verChips.entrySet()) {
+            boolean on = e.getKey().equals(verFilter);
+            e.getValue().setTextColor(on ? 0xFF04222A : C_SUB);
+            e.getValue().setBackground(P5.slant(this, on ? C_OK : P5.BLACK,
+                    on ? 0 : P5.LINE, 1.2f, 6));
+        }
+    }
+
+    private void hideKeyboard() {
+        try {
+            android.view.inputmethod.InputMethodManager im =
+                    (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (im != null && getCurrentFocus() != null)
+                im.hideSoftInputFromWindow(getCurrentFocus().getWindowToken(), 0);
+        } catch (Throwable ignore) { }
+    }
+
+    // =====================================================================
+    private void runSearch(String q, String sort, String ver) {
+        final String base = relayBase();
+        if (base.length() == 0) { toast("先填中转地址（搜索和封面都走电脑中转）"); return; }
+        relayBaseCache = base;
+        final String fq = q == null ? "" : q, fs = sort, fv = ver;
+        status.setText(fq.length() == 0 ? "拉热门榜…" : "搜索「" + fq + "」…");
+        new Thread(new Runnable() {
+            public void run() {
+                String url;
+                try {
+                    url = base + "/search?appid=294100&sort=" + fs + "&p=1&q="
+                            + URLEncoder.encode(fq, "UTF-8")
+                            + (fv.length() == 0 ? "" : "&ver=" + URLEncoder.encode(fv, "UTF-8"));
+                } catch (Throwable t) {
+                    url = base + "/search?appid=294100&sort=" + fs;
+                }
+                String resp = httpText(url, 45000);
+                final String nerr = wsErr;
+                if (resp == null) {
+                    ui.post(new Runnable() {
+                        public void run() {
+                            status.setText("搜索失败：" + (nerr == null ? "中转没响应" : nerr));
+                        }
+                    });
+                    return;
+                }
+                List<Item> got = new ArrayList<Item>();
+                String perr = null;
+                try {
+                    JSONObject o = new JSONObject(resp);
+                    if (!o.optBoolean("ok")) {
+                        perr = o.optString("err", "中转报错");
+                    } else {
+                        JSONArray arr = o.optJSONArray("items");
+                        if (arr != null) for (int i = 0; i < arr.length(); i++) {
+                            JSONObject j = arr.optJSONObject(i);
+                            if (j == null) continue;
+                            Item it = new Item();
+                            it.id = j.optString("id");
+                            it.title = j.optString("title");
+                            it.preview = j.optString("preview");
+                            it.size = j.optLong("size", -1);
+                            it.updated = j.optLong("updated", -1);
+                            it.subs = j.optInt("subs", -1);
+                            JSONArray tg = j.optJSONArray("tags");
+                            StringBuilder sb = new StringBuilder();
+                            if (tg != null) for (int k = 0; k < tg.length(); k++) {
+                                String v = tg.optString(k);
+                                if (v == null || v.length() == 0 || "Mod".equals(v)) continue;
+                                if (sb.length() > 0) sb.append("  ");
+                                sb.append(v);
+                            }
+                            it.tags = sb.toString();
+                            it.installed = localIds.containsKey(it.id);
+                            got.add(it);
+                        }
+                    }
+                } catch (Throwable t) {
+                    perr = "返回解析失败：" + t.getMessage();
+                }
+                final List<Item> res = got;
+                final String e2 = perr;
+                ui.post(new Runnable() {
+                    public void run() {
+                        if (e2 != null) { status.setText("搜索失败：" + e2); return; }
+                        items.clear();
+                        items.addAll(res);
+                        render();
+                        int miss = 0;
+                        for (Item it : res) if (!it.installed) miss++;
+                        status.setText((fq.length() == 0 ? "热门 " : "「" + fq + "」")
+                                + res.size() + " 条 · 缺 " + miss);
+                    }
+                });
+            }
+        }, "ws-search").start();
+    }
+
+    private void loadCover(final ImageView iv, final String preview) {
+        if (preview == null || preview.length() == 0) return;
+        Bitmap b = covers.get(preview);
+        if (b != null) { iv.setImageBitmap(b); return; }
+        final String base = relayBaseCache.length() > 0 ? relayBaseCache : relayBase();
+        if (base.length() == 0) return;
+        new Thread(new Runnable() {
+            public void run() {
+                Bitmap bm = null;
+                try {
+                    File f = coverFile(preview);
+                    if (!(f.isFile() && f.length() > 0)) {
+                        String u = base + "/thumb?u=" + URLEncoder.encode(preview, "UTF-8");
+                        if (httpTo(u, f) <= 0) return;
+                    }
+                    BitmapFactory.Options op = new BitmapFactory.Options();
+                    op.inSampleSize = 2;
+                    bm = BitmapFactory.decodeFile(f.getAbsolutePath(), op);
+                } catch (Throwable t) {
+                    bm = null;
+                }
+                final Bitmap fb = bm;
+                if (fb == null) return;
+                ui.post(new Runnable() {
+                    public void run() {
+                        covers.put(preview, fb);
+                        iv.setImageBitmap(fb);
+                    }
+                });
+            }
+        }, "ws-thumb").start();
+    }
+
+    private File coverFile(String preview) {
+        File d = new File(getCacheDir(), "astra_ws_covers");
+        if (!d.isDirectory()) d.mkdirs();
+        return new File(d, Integer.toHexString(preview.hashCode()) + ".img");
+    }
+
+    // =====================================================================
     private void scanLocal() {
         new Thread(new Runnable() {
             public void run() {
@@ -314,6 +592,9 @@ public class WorkshopActivity extends Activity {
                 ui.post(new Runnable() {
                     public void run() {
                         status.setText("本地已装 " + cnt + " 个工坊模组");
+                        String saved = relayInput == null || relayInput.getText() == null
+                                ? "" : relayInput.getText().toString().trim();
+                        if (saved.length() > 0) runSearch("", sortMode, verFilter);
                     }
                 });
             }
@@ -513,6 +794,14 @@ public class WorkshopActivity extends Activity {
                     row.setGravity(Gravity.CENTER_VERTICAL);
                     row.setPadding(dp(10), dp(8), dp(10), dp(8));
 
+                    ImageView cover = new ImageView(WorkshopActivity.this);
+                    cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                    cover.setBackgroundColor(0xFF101a24);
+                    LinearLayout.LayoutParams cvp = new LinearLayout.LayoutParams(dp(58), dp(58));
+                    cvp.rightMargin = dp(10);
+                    row.addView(cover, cvp);
+                    if (it.preview != null && it.preview.length() > 0) loadCover(cover, it.preview);
+
                     TextView tag = new TextView(WorkshopActivity.this);
                     tag.setText(it.installed ? "已装" : "缺");
                     tag.setTextSize(11);
@@ -526,18 +815,24 @@ public class WorkshopActivity extends Activity {
                     name.setText(it.title.length() > 0 ? it.title : ("id " + it.id));
                     name.setTextColor(C_TEXT);
                     name.setTextSize(14);
+                    name.setMaxLines(1);
+                    name.setEllipsize(android.text.TextUtils.TruncateAt.END);
                     txt.addView(name);
 
                     TextView sub = new TextView(WorkshopActivity.this);
-                    String s = it.id;
-                    if (it.size > 0) s += "  ·  " + fmtSize(it.size);
-                    if (it.updated > 0) s += "  ·  " + new SimpleDateFormat("yyyy-MM-dd", Locale.US)
-                            .format(new Date(it.updated * 1000));
-                    if (it.note != null) s += "  ·  " + it.note;
-                    if (it.err != null) s += "  ·  " + it.err;
-                    sub.setText(s);
+                    StringBuilder s = new StringBuilder();
+                    if (it.subs > 0) s.append(fmtSubs(it.subs)).append(" 订阅  ·  ");
+                    if (it.size > 0) s.append(fmtSize(it.size)).append("  ·  ");
+                    if (it.tags != null && it.tags.length() > 0) s.append(it.tags).append("  ·  ");
+                    s.append(it.id);
+                    if (it.updated > 0) s.append("  ·  ").append(new SimpleDateFormat("yyyy-MM-dd", Locale.US)
+                            .format(new Date(it.updated * 1000)));
+                    if (it.note != null) s.append("  ·  ").append(it.note);
+                    if (it.err != null) s.append("  ·  ").append(it.err);
+                    sub.setText(s.toString());
                     sub.setTextColor(C_SUB);
                     sub.setTextSize(11);
+                    sub.setMaxLines(2);
                     txt.addView(sub);
                     row.addView(txt, new LinearLayout.LayoutParams(0,
                             ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -557,18 +852,26 @@ public class WorkshopActivity extends Activity {
                     }
 
                     list.addView(row);
+
+                    View line = new View(WorkshopActivity.this);
+                    line.setBackgroundColor(0xFF18232e);
+                    list.addView(line, new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(1))));
                 }
             }
         });
     }
 
     // ================================================================= 中转直下
+    private volatile String wsErr = null;
+
     private String relayBase() {
         String v = relayInput == null ? "" : relayInput.getText().toString().trim();
         if (v.length() == 0) return "";
         if (!v.startsWith("http://") && !v.startsWith("https://")) v = "http://" + v;
         while (v.endsWith("/")) v = v.substring(0, v.length() - 1);
         getSharedPreferences(PREF, MODE_PRIVATE).edit().putString(K_RELAY, v).apply();
+        relayBaseCache = v;
         return v;
     }
 
@@ -581,6 +884,7 @@ public class WorkshopActivity extends Activity {
             public void run() {
                 long t0 = System.currentTimeMillis();
                 String r = httpText(base + "/ping", 6000);
+                final String err = wsErr;
                 final long ms = System.currentTimeMillis() - t0;
                 final boolean ok = r != null && r.contains("astra_relay");
                 ui.post(new Runnable() {
@@ -590,7 +894,8 @@ public class WorkshopActivity extends Activity {
                             status.setText("中转可用 · " + ms + "ms · " + base);
                             toast("中转通了");
                         } else {
-                            status.setText("中转连不上（检查电脑是否在跑 relay、是否同一 WiFi）");
+                            status.setText("中转连不上："
+                                    + (err == null ? "无响应（同一 WiFi？防火墙？）" : err));
                             toast("连不上中转");
                         }
                     }
@@ -650,7 +955,8 @@ public class WorkshopActivity extends Activity {
         try {
             String resp = httpText(base + "/fetch?appid=294100&id=" + it.id, 900000);
             if (resp == null) {
-                setNote(it, "中转没响应（脚本没跑/不同网段）");
+                String why = wsErr;
+                setNote(it, "中转没响应" + (why == null ? "（脚本没跑/不同网段）" : "：" + why));
                 return fail(it);
             }
             if (!resp.contains("\"ok\": true") && !resp.contains("\"ok\":true")) {
@@ -668,7 +974,7 @@ public class WorkshopActivity extends Activity {
             File zip = new File(dir, "relay_" + it.id + ".zip");
             if (zip.exists()) zip.delete();
             long got = httpTo(base + path, zip);
-            if (got <= 0) { setNote(it, "包没下下来"); return fail(it); }
+            if (got <= 0) { setNote(it, "包没下下来" + (wsErr == null ? "" : "：" + wsErr)); return fail(it); }
             setNote(it, "解压安装 " + fmtSize(got) + "…");
             ui.post(new Runnable() { public void run() { render(); } });
 
@@ -712,14 +1018,22 @@ public class WorkshopActivity extends Activity {
 
     private String httpText(String url, int timeout) {
         HttpURLConnection c = null;
+        wsErr = null;
         try {
             c = (HttpURLConnection) new URL(url).openConnection();
             c.setConnectTimeout(8000);
             c.setReadTimeout(timeout);
             c.setRequestProperty("User-Agent", "Astra/11.4");
-            if (c.getResponseCode() != 200) return null;
+            int code = c.getResponseCode();
+            if (code != 200) {
+                String body = "";
+                try { if (c.getErrorStream() != null) body = readAll(c.getErrorStream()); } catch (Throwable ig) { }
+                wsErr = "HTTP " + code + (body == null || body.length() == 0 ? "" : " " + body);
+                return null;
+            }
             return readAll(c.getInputStream());
         } catch (Throwable t) {
+            wsErr = t.getClass().getSimpleName() + ": " + t.getMessage();
             return null;
         } finally {
             if (c != null) c.disconnect();
@@ -730,12 +1044,14 @@ public class WorkshopActivity extends Activity {
         HttpURLConnection c = null;
         InputStream in = null;
         OutputStream out = null;
+        wsErr = null;
         try {
             c = (HttpURLConnection) new URL(url).openConnection();
             c.setConnectTimeout(10000);
-            c.setReadTimeout(120000);
+            c.setReadTimeout(600000);
             c.setRequestProperty("User-Agent", "Astra/11.4");
-            if (c.getResponseCode() != 200) return -1;
+            int code = c.getResponseCode();
+            if (code != 200) { wsErr = "HTTP " + code; return -1; }
             in = c.getInputStream();
             out = new FileOutputStream(dst);
             byte[] buf = new byte[64 * 1024];
@@ -748,6 +1064,7 @@ public class WorkshopActivity extends Activity {
             out.flush();
             return got;
         } catch (Throwable t) {
+            wsErr = t.getClass().getSimpleName() + ": " + t.getMessage();
             return -1;
         } finally {
             try { if (in != null) in.close(); } catch (Throwable ignore) { }
@@ -811,6 +1128,12 @@ public class WorkshopActivity extends Activity {
         if (b >= 1024L * 1024 * 1024) return String.format(Locale.US, "%.2f GB", b / 1073741824.0);
         if (b >= 1024 * 1024) return String.format(Locale.US, "%.1f MB", b / 1048576.0);
         return (b / 1024) + " KB";
+    }
+
+    private String fmtSubs(int n) {
+        if (n >= 1000000) return String.format(Locale.US, "%.1fm", n / 1000000.0);
+        if (n >= 1000) return String.format(Locale.US, "%.1fk", n / 1000.0);
+        return String.valueOf(n);
     }
 
     private void toast(final String s) {

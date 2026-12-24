@@ -1,9 +1,9 @@
 {
-  "version": "11.4工坊直下",
-  "versionCode": 119,
-  "apk": "https://github.com/shitaitai/astra-launcher/releases/download/v11.4/astra-11.4.apk",
-  "size": 100781141,
-  "sha256": "78972f4e69fc1c3bc40b88e3832dd0f85ec762372abc8fcde427f804ac45f75e",
+  "version": "11.5.3工坊搜索",
+  "versionCode": 125,
+  "apk": "https://github.com/shitaitai/astra-launcher/releases/download/v11.5.3/astra-11.5.3.apk",
+  "size": 100785235,
+  "sha256": "e49e326efcb3275530390baa8e1f752c8c16b5ff0936ccbdc3c2131c3f157497",
   "date": "2026-12-24",
-  "changelog": "11.4工坊直下 · 创意工坊能直接下到手机了\n· 新：创意工坊页加「中转地址 + 测连接 + 直下 / 全部直下」。填电脑上中转地址，粘工坊链接/ID 查询后点「直下」，包自动解压进 game/Mods/<id>、写 About/PublishedFileId.txt、把 packageId 加进 ModsConfig，无需回电脑\n· 新：中转断线/不同网段时自动退回原「导出 steamcmd 脚本」，两套通道并存\n· 新：中转服务 astra_workshop_relay.py（Python 标准库，双击 启动中转.bat 即可），/ping /meta /fetch /file 接口，重复条目命中缓存\n· 实测：Harmony(2009463077) 9.5 秒、HugsLib(818773962) 12 秒，zip CRC 校验通过、根上有 About/About.xml\n· 说明：A 方案（手机端自己登 Steam 账号直连 CDN）实测被 Steam 封匿名登录（EResult=5），需登录一次你自己的账号，下一版接入；本版先用 B 方案保证能下\n· 沿用 11.3：横屏列表可滑；11.2 封面自动匹配；11.1 自定义背景；11.0 PCL 蓝白主页\n· 本包不内置整合包，缺包从「下载 → 导入整合包」选 zip"
+  "changelog": "11.5.3工坊搜索 · 创意工坊变成能搜的模组商店\n· 新：名称/关键词搜索框，回车即搜；结果带封面缩略图、订阅数、体积、版本标签（1.7/1.6/1.5）、更新时间，每行一个「直下」\n· 新：热门推荐。进页面自动拉 Steam 热门榜，空关键词=逛榜单；另有「最新」「评分」排序\n· 新：版本筛选芯片 1.7 / 1.6 / 1.5 / 全部，按工坊版本标签过滤，避免把 1.5 的模组装进 1.7 存档\n· 新：封面走电脑中转 /thumb 代理 + 本地缓存，手机不直连 Steam 图床也能看到图\n· 改：布局重排——搜索框、筛选芯片、结果列表提到最上；粘 id / 代理 / 中转地址收进列表下方，354dp 横屏也一眼能看到模组\n· 修：中转地址填错时直接显示真实原因（MalformedURLException / HTTP 5xx 正文），不再只报「连不上」\n· 修：中转 steamcmd 残留状态会让好条目一律报 Download failed (Failure)——每次下载前清 downloads/*.patch 与 appworkshop_*.acf，失败再清一次重试\n· 修：Android 9+ 默认禁明文 HTTP，中转是局域网 http://，清单已开 usesCleartextTraffic，否则 /ping 必然失败\n· 实测：真机 PJA110 横屏 /ping 34ms；搜 hugs + 1.7 得 Allow Tool (1.7 Unofficial)、HugsLib (1.7 Unofficial)；直下 Allow Tool 787KB 装进 game/Mods/3858930592_Allow_Tool_17_Unofficial 并写入 ModsConfig，验证后已还原\n· 沿用：11.4 直下装包与 steamcmd 脚本双通道；11.3 横屏可滑；11.2 封面自动匹配；11.1 自定义背景；11.0 PCL 蓝白主页\n· 本包不内置整合包，缺包从「下载 → 导入整合包」选 zip"
 }
