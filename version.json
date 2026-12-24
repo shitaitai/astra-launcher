@@ -1,9 +1,10 @@
 {
-  "version": "11.5.4前置联动",
-  "versionCode": 126,
-  "apk": "https://github.com/shitaitai/astra-launcher/releases/download/v11.5.4/astra-11.5.4.apk",
-  "size": 100789331,
-  "sha256": "4d76c109b005b8ee21edfcb5d70696aede498d8c124c517b45d0115b763ae06a",
+  "version": "11.6.1新图标",
+  "versionCode": 129,
+  "apk": "https://github.com/shitaitai/astra-launcher/releases/download/v11.6.1/astra-11.6.1.apk",
+  "size": 100892616,
+  "sha256": "6f9dcbee73eda5f6e9f9bc3b1a902fd5a0345a7348a580dbb7aea103748a5083",
   "date": "2026-12-24",
-  "changelog": "11.5.4前置联动 · 搜得到、装得全、排得对\n· 修（真因）：工坊搜索一直没生效——有搜索词时 Steam 必须用 browsesort=textsearch，原来固定 trend 会把 searchtext 直接忽略、返回热榜。现在搜「神之手」能出 3847334879 神之手：神之帮助、3845697893 神之手扩展：给我爬等条目\n· 新：中文/英文双向搜索。中文词自动做查询扩展——原词 + alias.json 别名 + 机翻英文，合并去重后按原词优先排序，状态栏显示「同搜 神之手/God Hand」\n· 新：alias.json 中文俗称→工坊英文名对照表，改完不用重启中转\n· 新：前置连带下载。装完本体读工坊「必需物品」，整合包里没有的前置自动一并直下装进 game/Mods（已在包里的跳过，不重复装）\n· 新：新装模组默认启用 + 自动落位。按 beforePkg → loadAfter/modDependencies → 库层级（Harmony/HugsLib/*Library/*Framework）→ loadBefore 的顺序插进 activeMods，不再无脑追加末尾；前置一定排在依赖它的模组前面\n· 新：进游戏后日志体检。从游戏回来扫 Player.log，出现模组加载类报错（XML error / Could not resolve cross-reference / TypeLoadException / 损坏排序恢复…）就弹「疑似模组冲突（N 处报错）」，带样例行和「去排序」按钮直跳模组排序页\n· 实测：真机 PJA110 直下 3845697893 → 自动补装 3610069762 PA's God Hands（18.4MB），ModsConfig 169→171 条，Palpha.godhands 在第 169 行、changle233.godhandcrawl 在第 170 行（前置在依赖前）\n· 实测：日志体检弹窗命中 7 处真实 XML error 并给出「去排序」入口\n· 沿用：11.5.3 工坊搜索/热门榜/版本筛选/封面；11.4 直下装包与 steamcmd 脚本双通道；11.1 自定义背景；11.0 PCL 蓝白主页\n· 本包不内置整合包，缺包从「下载 → 导入整合包」选 zip"
+  "changelog": "11.6.1 · 换图标 + 旧页面全部并进新界面\n· 新图标：蓝白对角渐变 + 白星球 / 青色轨道环，改成自适应图标（背景、前景分层），主体落在 108dp 安全区内，缩到 48px 也认得出；原来那张两格动漫图不再使用\n· 11.6 主体：导入整合包、检查更新、发布台、补丁中心、路径与日志、模组管理、存档、兼容诊断、贴图压缩，全部按同一套蓝白页面重做，启动器里没有任何一个入口会把你送回旧页面\n· 版本设置八项，删掉「旧版界面」；内存档位改成真档位选择器——自动档按整机 52% 算并标「推荐」，当前值标「← 当前」，超过建议值标「偏高一档，容易被系统杀」\n· 启动过场「高级」直接回新主页，不再进旧 hub\n· 本包不内置整合包，缺包从「下载 → 导入整合包」选 zip"
 }
+
