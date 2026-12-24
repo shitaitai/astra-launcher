@@ -61,6 +61,12 @@ public class WorkshopActivity extends Activity {
     private TextView scriptPreview;
     private Button fetchBtn;
     private EditText proxyInput;
+    private EditText relayInput;
+    private Button relayTestBtn;
+    private WorkshopStore store;
+
+    private static final String PREF = "astra_hub";
+    private static final String K_RELAY = "ws_relay";
 
     private final List<Item> items = new ArrayList<Item>();
     private final Map<String, File> localIds = new HashMap<String, File>();
@@ -71,6 +77,8 @@ public class WorkshopActivity extends Activity {
         long size = -1;
         long updated = -1;
         boolean installed;
+        boolean working;
+        String note;
         String err;
     }
 
@@ -81,6 +89,14 @@ public class WorkshopActivity extends Activity {
         w.setStatusBarColor(C_BG);
         w.setNavigationBarColor(C_BG);
         Astra7Ui.intro(this);
+        store = new WorkshopStore(this, new WorkshopStore.Sink() {
+            public void onChange() { render(); }
+            public void onStatus(final String s) {
+                ui.post(new Runnable() {
+                    public void run() { if (status != null) status.setText(s); }
+                });
+            }
+        });
         buildUi();
         scanLocal();
     }
@@ -133,7 +149,7 @@ public class WorkshopActivity extends Activity {
         root.addView(head);
 
         TextView hint = new TextView(this);
-        hint.setText("粘贴工坊物品页或合集页链接（一行一个，也可直接写 id）。能联网就补上标题与体积，和本机 Mods 比对后把缺的导出成 steamcmd 脚本；取不到元数据时照样能比对和导出。");
+        hint.setText("粘工坊链接或 id → 查询 → 「直下」直接装进 game/Mods。直下走电脑上的中转（电脑跑 astra_workshop_relay.py，手机同一 WiFi 填电脑地址）；中转连不上就退回导出 steamcmd 脚本。");
         hint.setTextColor(C_SUB);
         hint.setTextSize(12);
         hint.setPadding(dp(18), dp(8), dp(18), dp(4));
@@ -168,6 +184,38 @@ public class WorkshopActivity extends Activity {
         plp.topMargin = dp(4);
         root.addView(proxyInput, plp);
 
+        LinearLayout relayRow = new LinearLayout(this);
+        relayRow.setOrientation(LinearLayout.HORIZONTAL);
+        relayRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rlp.leftMargin = dp(16);
+        rlp.rightMargin = dp(16);
+        rlp.topMargin = dp(4);
+
+        relayInput = new EditText(this);
+        relayInput.setHint("中转地址 http://192.168.1.5:8765");
+        relayInput.setHintTextColor(P5.DIM);
+        relayInput.setTextColor(C_TEXT);
+        relayInput.setTextSize(11);
+        relayInput.setSingleLine(true);
+        relayInput.setBackground(P5.slant(this, P5.BLACK, P5.LINE, 1.2f, 6));
+        relayInput.setText(getSharedPreferences(PREF, MODE_PRIVATE).getString(K_RELAY, ""));
+        relayRow.addView(relayInput, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        relayTestBtn = mkBtn("测连接", C_PANEL, C_GOLD);
+        relayTestBtn.setTextSize(12);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tlp.leftMargin = dp(6);
+        relayRow.addView(relayTestBtn, tlp);
+        relayTestBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { testRelay(); }
+        });
+
+        root.addView(relayRow, rlp);
+
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setPadding(dp(16), dp(8), dp(16), dp(4));
@@ -176,13 +224,19 @@ public class WorkshopActivity extends Activity {
         fetchBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { onFetch(); }
         });
-        bar.addView(fetchBtn, lp(1.4f));
+        bar.addView(fetchBtn, lp(1.2f));
+
+        Button allDl = mkBtn("全部直下", C_PANEL, C_OK);
+        allDl.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { downloadAll(); }
+        });
+        bar.addView(allDl, lp(1.2f));
 
         Button exp = mkBtn("导出脚本", C_PANEL, C_GOLD);
         exp.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { exportScript(); }
         });
-        bar.addView(exp, lp(1.2f));
+        bar.addView(exp, lp(1.1f));
 
         Button clr = mkBtn("清空", C_PANEL, C_SUB);
         clr.setOnClickListener(new View.OnClickListener() {
@@ -192,7 +246,7 @@ public class WorkshopActivity extends Activity {
                 render();
             }
         });
-        bar.addView(clr, lp(0.8f));
+        bar.addView(clr, lp(0.7f));
 
         root.addView(bar);
 
@@ -479,6 +533,7 @@ public class WorkshopActivity extends Activity {
                     if (it.size > 0) s += "  ·  " + fmtSize(it.size);
                     if (it.updated > 0) s += "  ·  " + new SimpleDateFormat("yyyy-MM-dd", Locale.US)
                             .format(new Date(it.updated * 1000));
+                    if (it.note != null) s += "  ·  " + it.note;
                     if (it.err != null) s += "  ·  " + it.err;
                     sub.setText(s);
                     sub.setTextColor(C_SUB);
@@ -487,10 +542,218 @@ public class WorkshopActivity extends Activity {
                     row.addView(txt, new LinearLayout.LayoutParams(0,
                             ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
+                    if (!it.installed) {
+                        Button one = mkBtn(it.working ? "…" : "直下", C_PANEL, C_OK);
+                        one.setTextSize(12);
+                        one.setEnabled(!it.working);
+                        final Item target = it;
+                        one.setOnClickListener(new View.OnClickListener() {
+                            public void onClick(View v) { relayOne(target); }
+                        });
+                        LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(
+                                dp(64), ViewGroup.LayoutParams.WRAP_CONTENT);
+                        olp.leftMargin = dp(6);
+                        row.addView(one, olp);
+                    }
+
                     list.addView(row);
                 }
             }
         });
+    }
+
+    // ================================================================= 中转直下
+    private String relayBase() {
+        String v = relayInput == null ? "" : relayInput.getText().toString().trim();
+        if (v.length() == 0) return "";
+        if (!v.startsWith("http://") && !v.startsWith("https://")) v = "http://" + v;
+        while (v.endsWith("/")) v = v.substring(0, v.length() - 1);
+        getSharedPreferences(PREF, MODE_PRIVATE).edit().putString(K_RELAY, v).apply();
+        return v;
+    }
+
+    private void testRelay() {
+        final String base = relayBase();
+        if (base.length() == 0) { toast("先填中转地址，例如 http://192.168.1.5:8765"); return; }
+        relayTestBtn.setEnabled(false);
+        status.setText("测连接 " + base + " …");
+        new Thread(new Runnable() {
+            public void run() {
+                long t0 = System.currentTimeMillis();
+                String r = httpText(base + "/ping", 6000);
+                final long ms = System.currentTimeMillis() - t0;
+                final boolean ok = r != null && r.contains("astra_relay");
+                ui.post(new Runnable() {
+                    public void run() {
+                        relayTestBtn.setEnabled(true);
+                        if (ok) {
+                            status.setText("中转可用 · " + ms + "ms · " + base);
+                            toast("中转通了");
+                        } else {
+                            status.setText("中转连不上（检查电脑是否在跑 relay、是否同一 WiFi）");
+                            toast("连不上中转");
+                        }
+                    }
+                });
+            }
+        }, "ws-ping").start();
+    }
+
+    private void downloadAll() {
+        List<Item> miss = new ArrayList<Item>();
+        for (Item it : items) if (!it.installed) miss.add(it);
+        if (miss.isEmpty()) { toast("没有缺失的"); return; }
+        final String base = relayBase();
+        if (base.length() == 0) { toast("先填中转地址（电脑跑 relay 脚本）"); return; }
+        new Thread(new Runnable() {
+            public void run() {
+                int okN = 0, bad = 0;
+                List<Item> todo = new ArrayList<Item>();
+                for (Item it : items) if (!it.installed) todo.add(it);
+                for (Item it : todo) {
+                    if (fetchOneViaRelay(it, base)) okN++; else bad++;
+                }
+                final int a = okN, b = bad;
+                ui.post(new Runnable() {
+                    public void run() {
+                        scanLocal();
+                        status.setText("直下完成 · 成功 " + a + " · 失败 " + b);
+                    }
+                });
+            }
+        }, "ws-all").start();
+    }
+
+    private void relayOne(final Item it) {
+        if (it.working) return;
+        final String base = relayBase();
+        if (base.length() == 0) { toast("先在下面填中转地址（电脑跑 relay）"); return; }
+        new Thread(new Runnable() {
+            public void run() {
+                boolean ok = fetchOneViaRelay(it, base);
+                final boolean fok = ok;
+                ui.post(new Runnable() {
+                    public void run() {
+                        scanLocal();
+                        if (fok) toast("已装进 game/Mods");
+                    }
+                });
+            }
+        }, "ws-one").start();
+    }
+
+    /** 走中转拉一条工坊条目并装进 game/Mods，返回是否成功。 */
+    private boolean fetchOneViaRelay(final Item it, final String base) {
+        it.working = true;
+        setNote(it, "排队…");
+        ui.post(new Runnable() { public void run() { render(); } });
+        try {
+            String resp = httpText(base + "/fetch?appid=294100&id=" + it.id, 900000);
+            if (resp == null) {
+                setNote(it, "中转没响应（脚本没跑/不同网段）");
+                return fail(it);
+            }
+            if (!resp.contains("\"ok\": true") && !resp.contains("\"ok\":true")) {
+                String e = pick(resp, "\"err\"\\s*:\\s*\"(.*?)\"");
+                setNote(it, "中转拒绝：" + (e == null ? "未知" : unescape(e)));
+                return fail(it);
+            }
+            final String path = pick(resp, "\"url\"\\s*:\\s*\"(.*?)\"");
+            if (path == null) { setNote(it, "中转没给下载地址"); return fail(it); }
+            setNote(it, "拉包…");
+            ui.post(new Runnable() { public void run() { render(); } });
+
+            File dir = new File(getCacheDir(), "astra_ws");
+            if (!dir.isDirectory()) dir.mkdirs();
+            File zip = new File(dir, "relay_" + it.id + ".zip");
+            if (zip.exists()) zip.delete();
+            long got = httpTo(base + path, zip);
+            if (got <= 0) { setNote(it, "包没下下来"); return fail(it); }
+            setNote(it, "解压安装 " + fmtSize(got) + "…");
+            ui.post(new Runnable() { public void run() { render(); } });
+
+            WorkshopStore.Item w = new WorkshopStore.Item();
+            w.id = it.id;
+            w.title = it.title;
+            String msg = store.install(zip, w);
+            zip.delete();
+            if (msg != null) {
+                setNote(it, "安装失败：" + msg);
+                return fail(it);
+            }
+            it.installed = true;
+            it.working = false;
+            it.note = "已装 " + fmtSize(got);
+            it.err = null;
+            ui.post(new Runnable() { public void run() { render(); } });
+            return true;
+        } catch (Throwable t) {
+            setNote(it, "失败：" + t.getMessage());
+            return fail(it);
+        }
+    }
+
+    private boolean fail(Item it) {
+        it.working = false;
+        it.err = null;
+        ui.post(new Runnable() { public void run() { render(); } });
+        return false;
+    }
+
+    private void setNote(Item it, String n) {
+        it.note = n;
+        final String id = it.id, msg = n;
+        ui.post(new Runnable() {
+            public void run() {
+                if (status != null) status.setText(id + " · " + msg);
+            }
+        });
+    }
+
+    private String httpText(String url, int timeout) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(url).openConnection();
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(timeout);
+            c.setRequestProperty("User-Agent", "Astra/11.4");
+            if (c.getResponseCode() != 200) return null;
+            return readAll(c.getInputStream());
+        } catch (Throwable t) {
+            return null;
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
+    private long httpTo(String url, File dst) {
+        HttpURLConnection c = null;
+        InputStream in = null;
+        OutputStream out = null;
+        try {
+            c = (HttpURLConnection) new URL(url).openConnection();
+            c.setConnectTimeout(10000);
+            c.setReadTimeout(120000);
+            c.setRequestProperty("User-Agent", "Astra/11.4");
+            if (c.getResponseCode() != 200) return -1;
+            in = c.getInputStream();
+            out = new FileOutputStream(dst);
+            byte[] buf = new byte[64 * 1024];
+            long got = 0;
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+                got += n;
+            }
+            out.flush();
+            return got;
+        } catch (Throwable t) {
+            return -1;
+        } finally {
+            try { if (in != null) in.close(); } catch (Throwable ignore) { }
+            try { if (out != null) out.close(); } catch (Throwable ignore) { }
+            if (c != null) c.disconnect();
+        }
     }
 
     private void exportScript() {

@@ -1,9 +1,9 @@
 {
-  "version": "11.3横屏版",
-  "versionCode": 118,
-  "apk": "https://github.com/shitaitai/astra-launcher/releases/download/v11.3/astra-11.3.apk",
-  "size": 100777045,
-  "sha256": "a61050f8cbf6019a30e45c787250146cd33852b626f676cf0b42a72d9568b7dc",
-  "date": "2026-12-23",
-  "changelog": "11.3横屏版 · 横过去也能滑了\n· 修：横屏下「版本选择」「主页背景挑图」两个弹层里的列表高度写死 400/420dp，屏幕只有 350dp 高，超出的部分被窗口裁掉，手指划不到 —— 改成按屏幕真实高度封顶（横屏留标题与按钮空间，最少留 140dp），列表恢复可滑\n· 修：横屏弹层底部「关闭」不再被挤出屏幕\n· 沿用 11.2：整合包封面图标自动匹配、版本选择带图列表、封面暗色渐变、匹配不到显示包名首字占位\n· 沿用 11.1：背景可自换图片/视频 + 内置默认视频背景；11.0：PCL 蓝白主页、三键结构、排序以游戏内为准\n· 说明：本包不内置整合包（约 96 MB），缺包从「下载 → 导入整合包」选 zip"
+  "version": "11.4工坊直下",
+  "versionCode": 119,
+  "apk": "https://github.com/shitaitai/astra-launcher/releases/download/v11.4/astra-11.4.apk",
+  "size": 100781141,
+  "sha256": "78972f4e69fc1c3bc40b88e3832dd0f85ec762372abc8fcde427f804ac45f75e",
+  "date": "2026-12-24",
+  "changelog": "11.4工坊直下 · 创意工坊能直接下到手机了\n· 新：创意工坊页加「中转地址 + 测连接 + 直下 / 全部直下」。填电脑上中转地址，粘工坊链接/ID 查询后点「直下」，包自动解压进 game/Mods/<id>、写 About/PublishedFileId.txt、把 packageId 加进 ModsConfig，无需回电脑\n· 新：中转断线/不同网段时自动退回原「导出 steamcmd 脚本」，两套通道并存\n· 新：中转服务 astra_workshop_relay.py（Python 标准库，双击 启动中转.bat 即可），/ping /meta /fetch /file 接口，重复条目命中缓存\n· 实测：Harmony(2009463077) 9.5 秒、HugsLib(818773962) 12 秒，zip CRC 校验通过、根上有 About/About.xml\n· 说明：A 方案（手机端自己登 Steam 账号直连 CDN）实测被 Steam 封匿名登录（EResult=5），需登录一次你自己的账号，下一版接入；本版先用 B 方案保证能下\n· 沿用 11.3：横屏列表可滑；11.2 封面自动匹配；11.1 自定义背景；11.0 PCL 蓝白主页\n· 本包不内置整合包，缺包从「下载 → 导入整合包」选 zip"
 }
