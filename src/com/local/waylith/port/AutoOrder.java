@@ -87,6 +87,7 @@ final class AutoOrder {
             order.remove(cur);
             if (target < 0 || target > order.size()) target = order.size();
             order.add(target, me);
+            order = dedupe(order);
 
             String out = rewrite(xml, order);
             if (out == null) return false;
@@ -162,8 +163,20 @@ final class AutoOrder {
 
     // ---------------------------------------------------------------- 顺序表
 
-    private static int indexOf(List<String> l, String s) {
-        if (s == null) return -1;
+    /** 大小写不敏感去重，保留第一次出现的位置（游戏按小写做 key，重复会炸模组页）。 */
+    private static List<String> dedupe(List<String> l) {
+        List<String> out = new ArrayList<String>();
+        List<String> seen = new ArrayList<String>();
+        for (String s : l) {
+            String k = s == null ? "" : s.toLowerCase();
+            if (k.length() == 0 || seen.contains(k)) continue;
+            seen.add(k);
+            out.add(s);
+        }
+        return out;
+    }
+
+    private static int indexOf(List<String> l, String s) {        if (s == null) return -1;
         for (int i = 0; i < l.size(); i++) if (l.get(i).equalsIgnoreCase(s)) return i;
         return -1;
     }

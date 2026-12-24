@@ -765,12 +765,15 @@ final class WorkshopStore {
     }
 
     /** 在 ModsConfig 里启用（追加到 activeMods 末尾，不动玩家已有顺序）。 */
-    private void enableInConfig(String packageId) {        try {
+    private void enableInConfig(String packageId) {
+        try {
             File cfg = configFile(app);
             if (cfg == null || !cfg.isFile()) return;
             String xml = readAll(cfg);
             if (xml == null) return;
-            if (xml.contains("<li>" + packageId + "</li>")) return;
+            // 大小写不敏感查重：游戏自己回写时会全小写，只按原样比对会插出第二个同 id，
+            // 之后打开游戏里的「模组」页会抛 An item with the same key has already been added。
+            if (xml.toLowerCase().contains("<li>" + packageId.toLowerCase() + "</li>")) return;
             int idx = xml.lastIndexOf("</activeMods>");
             if (idx < 0) return;
             String out = xml.substring(0, idx) + "  <li>" + packageId + "</li>\n  "
