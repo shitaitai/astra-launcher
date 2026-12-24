@@ -1,10 +1,10 @@
 {
-  "version": "1.7.2",
-  "exe": "https://github.com/shitaitai/astra-launcher/releases/download/pc-v1.7.2/astra-pc-1.7.2.exe",
-  "size": 87905792,
-  "sha256": "94a2b58d0dc30d89ad54b5b310731c329362cb18a41039c47de7d817d976c3a7",
+  "version": "1.7.3",
+  "exe": "https://github.com/shitaitai/astra-launcher/releases/download/pc-v1.7.3/astra-pc-1.7.3.exe",
+  "size": 87908352,
+  "sha256": "e4557149d767acbe48e1fb9ed88030b48a076e297c59025fbbfe16e1ea1a416f",
   "date": "2026-12-24",
-  "changelog": "野包兼容修好致命一步：模组以前装到实例根目录、游戏扫不到，现在落在 RimWorld\\Mods\n导入大幅提速：复制本体时不再白搬源包那几 GB 旧模组，之前卡在「复制游戏本体」多半是被这一步拖死\n认不出结构照样能装：抓包结构清单写文档上报发布台留档，之后按样本补兼容规则\n没 ZOGOS 令牌自动走野包体检：先打分再导入，结束时列出缺排序 / 带 exe / 没工坊 ID 等问题\n新增 PC 端检查更新：主页底部版本标签自检，下载后校验 SHA-256 并自动替换重启\n联网兜底：老 .NET 只开 TLS 1.0 的机器也能连上 GitHub",
+  "changelog": "野包重复模组折叠：同一个 packageId 有多份副本（红桃包里 Harmony 就塞了十几份）时只装一份，其余移到「_重复模组」备查，排序里不再出现重复条目\n模组落点修正：第三方包解出的模组落到 RimWorld\\Mods，游戏和启动器都扫得到\n导入提速：复制本体时不再白搬源包那几 GB 旧模组\n检查更新：修 1.7.2-beta 这类带后缀的版本号被判成更高版本的问题\n联网兜底：老 .NET 只开 TLS 1.0 的机器也能连上 GitHub\n野包体检与结构上报沿用 1.7.1 起的能力",
   "minVersion": "1.6.0",
   "channel": "pc"
 }
