@@ -483,11 +483,23 @@ public class WorkshopActivity extends Activity {
                 }
                 List<Item> got = new ArrayList<Item>();
                 String perr = null;
+                String qused = "";
                 try {
                     JSONObject o = new JSONObject(resp);
                     if (!o.optBoolean("ok")) {
                         perr = o.optString("err", "中转报错");
                     } else {
+                        JSONArray qs = o.optJSONArray("queries");
+                        if (qs != null && qs.length() > 0) {
+                            StringBuilder qb = new StringBuilder();
+                            for (int k = 0; k < qs.length(); k++) {
+                                String v = qs.optString(k);
+                                if (v == null || v.length() == 0) continue;
+                                if (qb.length() > 0) qb.append("/");
+                                qb.append(v);
+                            }
+                            qused = qb.toString();
+                        }
                         JSONArray arr = o.optJSONArray("items");
                         if (arr != null) for (int i = 0; i < arr.length(); i++) {
                             JSONObject j = arr.optJSONObject(i);
@@ -517,6 +529,7 @@ public class WorkshopActivity extends Activity {
                 }
                 final List<Item> res = got;
                 final String e2 = perr;
+                final String fqUsed = qused;
                 ui.post(new Runnable() {
                     public void run() {
                         if (e2 != null) { status.setText("搜索失败：" + e2); return; }
@@ -525,8 +538,14 @@ public class WorkshopActivity extends Activity {
                         render();
                         int miss = 0;
                         for (Item it : res) if (!it.installed) miss++;
+                        if (res.size() == 0 && fq.length() > 0) {
+                            status.setText("「" + fq + "」没搜到 · 换英文名试试，"
+                                    + "或在电脑 alias.json 里加中文别名");
+                            return;
+                        }
                         status.setText((fq.length() == 0 ? "热门 " : "「" + fq + "」")
-                                + res.size() + " 条 · 缺 " + miss);
+                                + res.size() + " 条 · 缺 " + miss
+                                + (fqUsed.length() > 0 && fq.length() > 0 ? " · 同搜 " + fqUsed : ""));
                     }
                 });
             }
@@ -949,6 +968,11 @@ public class WorkshopActivity extends Activity {
 
     /** 走中转拉一条工坊条目并装进 game/Mods，返回是否成功。 */
     private boolean fetchOneViaRelay(final Item it, final String base) {
+        return fetchOneViaRelay(it, base, 0);
+    }
+
+    /** depth：前置递归深度，0 = 用户点的，1~2 = 自动补的前置。 */
+    private boolean fetchOneViaRelay(final Item it, final String base, final int depth) {
         it.working = true;
         setNote(it, "排队…");
         ui.post(new Runnable() { public void run() { render(); } });
@@ -992,10 +1016,64 @@ public class WorkshopActivity extends Activity {
             it.note = "已装 " + fmtSize(got);
             it.err = null;
             ui.post(new Runnable() { public void run() { render(); } });
+
+            // 前置连带：工坊「必需物品」里没装的一起装进来
+            installDeps(it.id, store.pkgOfWorkshopId(it.id), base, depth);
+            // 自动落位：按 loadAfter / 依赖 / 库层级排到该去的位置（不是无脑追加末尾）
+            AutoOrder.place(WorkshopActivity.this, store.pkgOfWorkshopId(it.id), null);
             return true;
         } catch (Throwable t) {
             setNote(it, "失败：" + t.getMessage());
             return fail(it);
+        }
+    }
+
+    /** 拉 /deps，把缺的前置逐个装进来；装完的前置排在依赖它的模组前面。 */
+    private void installDeps(String id, String parentPkg, String base, int depth) {
+        if (depth > 2) return;
+        List<String[]> deps = new ArrayList<String[]>();
+        try {
+            String resp = httpText(base + "/deps?appid=294100&id=" + id, 30000);
+            if (resp == null) return;
+            JSONObject o = new JSONObject(resp);
+            JSONArray arr = o.optJSONArray("deps");
+            if (arr != null) for (int i = 0; i < arr.length(); i++) {
+                JSONObject j = arr.optJSONObject(i);
+                if (j == null) continue;
+                String did = j.optString("id");
+                if (did == null || did.length() == 0) continue;
+                deps.add(new String[]{did, j.optString("title")});
+            }
+        } catch (Throwable t) {
+            ui.post(new Runnable() {
+                public void run() { status.setText("查前置失败（不影响本体）"); }
+            });
+        }
+        for (String[] d : deps) {
+            final String did = d[0];
+            String dtitle = d[1] == null ? "" : d[1];
+            String label = dtitle.length() == 0 ? did : dtitle;
+            if (store.isInstalled(did) || localIds.containsKey(did)) {
+                final String s = "前置已在整合包：" + label;
+                ui.post(new Runnable() { public void run() { status.setText(s); } });
+                continue;
+            }
+            final String s2 = "补装前置 " + label + "…";
+            ui.post(new Runnable() { public void run() { status.setText(s2); } });
+            Item child = new Item();
+            child.id = did;
+            child.title = dtitle;
+            boolean ok = fetchOneViaRelay(child, base, depth + 1);
+            if (!ok) {
+                final String s3 = "前置没装上：" + label;
+                ui.post(new Runnable() { public void run() { status.setText(s3); } });
+                continue;
+            }
+            if (parentPkg != null) AutoOrder.place(WorkshopActivity.this, store.pkgOfWorkshopId(did), parentPkg);
+        }
+        if (!deps.isEmpty()) {
+            final String s4 = "本体 + 前置已就绪 · 已写入排序并自动落位";
+            ui.post(new Runnable() { public void run() { status.setText(s4); } });
         }
     }
 

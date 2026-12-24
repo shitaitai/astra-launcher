@@ -121,6 +121,49 @@ public class PclHomeActivity extends Activity {
         if (bgMp != null) {
             try { bgMp.start(); } catch (Throwable ignore) {}
         }
+        checkLastRun();
+    }
+
+    // ================================================================= 跑完体检
+
+    private boolean guardBusy = false;
+
+    /** 从游戏回来时看一眼 Player.log：有模组类报错就提示去手动排序。 */
+    private void checkLastRun() {
+        final android.content.SharedPreferences sp = getSharedPreferences("astra_run", MODE_PRIVATE);
+        final long at = sp.getLong("launch_at", 0L);
+        if (at <= 0L || System.currentTimeMillis() - at < 15000L) return;
+        if (guardBusy) return;
+        guardBusy = true;
+        new Thread(new Runnable() {
+            public void run() {
+                final LogGuard.Res r = LogGuard.scan(PclHomeActivity.this);
+                File f = LogGuard.logFile(PclHomeActivity.this);
+                final String sig = (f == null || !f.isFile() ? 0 : f.length()) + ":" + r.count;
+                final boolean fresh = r.bad() && !sig.equals(sp.getString("reported_sig", ""));
+                ui.post(new Runnable() {
+                    public void run() {
+                        guardBusy = false;
+                        if (!fresh) return;
+                        sp.edit().putString("reported_sig", sig).putLong("launch_at", 0L).apply();
+                        showConflict(r);
+                    }
+                });
+            }
+        }, "log-guard").start();
+    }
+
+    private void showConflict(final LogGuard.Res r) {
+        new AlertDialog.Builder(this)
+                .setTitle("疑似模组冲突（" + r.count + " 处报错）")
+                .setMessage("进游戏后日志里有模组加载报错，最常见的原因就是排序不对或模组互相冲突。\n\n"
+                        + r.brief()
+                        + "\n\n建议到「工具 → 模组排序」手动调整，或先把刚装的模组关掉再进一次。")
+                .setPositiveButton("去排序", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) { open(OrderBookActivity.class); }
+                })
+                .setNegativeButton("先不管", null)
+                .show();
     }
 
     @Override
@@ -846,6 +889,8 @@ public class PclHomeActivity extends Activity {
 
     private void doLaunch() {
         // 启动前把游戏内排序收一次，保证「默认排序」和游戏一致
+        getSharedPreferences("astra_run", MODE_PRIVATE).edit()
+                .putLong("launch_at", System.currentTimeMillis()).apply();
         new Thread(new Runnable() {
             public void run() {
                 try {

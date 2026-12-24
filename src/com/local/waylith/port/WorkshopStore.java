@@ -765,8 +765,7 @@ final class WorkshopStore {
     }
 
     /** 在 ModsConfig 里启用（追加到 activeMods 末尾，不动玩家已有顺序）。 */
-    private void enableInConfig(String packageId) {
-        try {
+    private void enableInConfig(String packageId) {        try {
             File cfg = configFile(app);
             if (cfg == null || !cfg.isFile()) return;
             String xml = readAll(cfg);
@@ -777,6 +776,34 @@ final class WorkshopStore {
             String out = xml.substring(0, idx) + "  <li>" + packageId + "</li>\n  "
                     + xml.substring(idx);
             writeText(cfg, out);
+        } catch (Throwable ignore) {
+        }
+    }
+
+    /** 已装模组的工坊 id → 它的 packageId（排序里用的是 packageId）。 */
+    String pkgOfWorkshopId(String id) {
+        File d = installedDirs.get(id);
+        if (d == null) return null;
+        return packageIdOf(new File(d, "About/About.xml"));
+    }
+
+    /** 把 pkg 的 &lt;li&gt; 挪到 beforePkg 之前：前置必须排在依赖它的模组前面加载。 */
+    void placeBefore(String pkg, String beforePkg) {
+        if (pkg == null || beforePkg == null || pkg.equalsIgnoreCase(beforePkg)) return;
+        try {
+            File cfg = configFile(app);
+            if (cfg == null || !cfg.isFile()) return;
+            String xml = readAll(cfg);
+            if (xml == null) return;
+            String a = "<li>" + pkg + "</li>";
+            String b = "<li>" + beforePkg + "</li>";
+            int ia = xml.indexOf(a), ib = xml.indexOf(b);
+            if (ia < 0 || ib < 0 || ia < ib) return;
+            String n1 = xml.substring(0, ia) + xml.substring(ia + a.length());
+            int ib2 = n1.indexOf(b);
+            if (ib2 < 0) return;
+            String n2 = n1.substring(0, ib2) + a + "\n    " + n1.substring(ib2);
+            writeText(cfg, n2);
         } catch (Throwable ignore) {
         }
     }
