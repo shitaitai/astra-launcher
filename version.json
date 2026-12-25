@@ -1,13 +1,14 @@
 {
-  "version": "2026.134",
-  "versionCode": 134,
-  "apk": "https://aka.doubaocdn.com/s/nvknrOmORp",
-  "size": 106423373,
-  "sha256": "81944b3dabecf58e0acf0e66f5fe578879ed561974c022f6b6ba024666dd5e66",
+  "version": "2026",
+  "versionCode": 131,
+  "apk": "https://github.com/shitaitai/astra-launcher/releases/download/v2026/astra-2026.apk",
+  "size": 106415117,
+  "sha256": "d431edafcc2a379a822044609aa7cad689d579b2a62266a275e16e0fa8ac0672",
   "date": "2026-12-25",
-  "changelog": "v134 · 创意工坊入口直达极简下载器（搜索 + 全部/1.6/1.5/中文 筛选 + 封面列表 + 一键下载），下载完自动进 game/Mods 并启用排序；移植补丁自愈（Assembly-CSharp 被打回原件时自动回灌，触控/输入法/贴图恢复）；游戏 UI 缩放默认 1.5。本包不含内置整合包，已装用户直接升级，原有模组不动；新设备要内置包请下 1.23GB 内置包版。",
-  "mirror": "https://aka.doubaocdn.com/s/nvknrOmORp",
+  "changelog": "2026 年度版 · 应用改名 PE创世神启动器2026年度版 + 图标加 2026；创意工坊并进启动器，只留搜索/筛选/下载，每行带封面、标题中文译名（英文原名小字对照），支持中文反查英文；下载完成自动进 game/Mods 并启用排序；更新下载改多源自动降级 + 断点续传，慢源 8 秒自动换，国内网络也能下完；中转服务兼作镜像，工坊页显示镜像在线状态",
+  "mirror": "https://aka.doubaocdn.com/s/OoRKH7tmjN",
   "mirrors": [
-    "https://aka.doubaocdn.com/s/nvknrOmORp"
+    "https://aka.doubaocdn.com/s/OoRKH7tmjN",
+    "https://frp-boy.com:37429/api/apk/file/latest.apk"
   ]
 }
