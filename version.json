@@ -1,14 +1,14 @@
 {
-  "version": "2026.1",
+  "version": "2026.2",
   "versionCode": 131,
   "apk": "https://github.com/shitaitai/astra-launcher/releases/download/v2026/astra-2026.apk",
   "size": 106415117,
-  "sha256": "424949ad7306a13dbd5f0993aea2daf11bdf94a4723c0f94be514a99b941119d",
+  "sha256": "a62e244b3d530a45ac5a3a4a14e0de3e3d3c012660ec29190dd0ed1ea3b63261",
   "date": "2026-12-25",
   "changelog": "2026 年度版 · 应用改名 PE创世神启动器2026年度版 + 图标加 2026；创意工坊并进启动器，只留搜索/筛选/下载，每行带封面、标题中文译名（英文原名小字对照），支持中文反查英文；下载完成自动进 game/Mods 并启用排序；中转服务兼作镜像，工坊页显示镜像在线状态",
-  "mirror": "https://aka.doubaocdn.com/s/tnFgcMFXJd",
+  "mirror": "https://aka.doubaocdn.com/s/JYi46F4bie",
   "mirrors": [
-    "https://aka.doubaocdn.com/s/tnFgcMFXJd",
+    "https://aka.doubaocdn.com/s/JYi46F4bie",
     "https://frp-boy.com:37429/api/apk/file/latest.apk"
   ]
 }
