@@ -1,0 +1,51 @@
+name: attach-release-asset
+
+# 本机往 uploads.github.com 传大文件会被运营商掐断（约 4MB 就 reset），
+# 所以让 GitHub 自己的 runner 把成品 APK 拉到 release 上。
+# 触发：
+#   POST /repos/{owner}/{repo}/actions/workflows/attach-release-asset.yml/dispatches
+#   {"ref":"main","inputs":{"tag":"v2026","url":"<APK 公网直链>","name":"astra-2026.apk"}}
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '目标 Release 的 tag（如 v2026）'
+        required: true
+      url:
+        description: 'APK 的公网直链'
+        required: true
+      name:
+        description: '上传后的资源名'
+        required: true
+        default: 'astra.apk'
+
+permissions:
+  contents: write
+
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download APK
+        env:
+          URL: ${{ inputs.url }}
+        run: |
+          set -euo pipefail
+          curl -fL --retry 5 --retry-all-errors --retry-delay 5 -o /tmp/asset.apk "$URL"
+          ls -l /tmp/asset.apk
+          sha256sum /tmp/asset.apk
+
+      - name: Attach to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          NAME: ${{ inputs.name }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/out
+          cp /tmp/asset.apk "/tmp/out/$NAME"
+          gh release delete-asset "$TAG" "$NAME" --repo "$REPO" -y || true
+          gh release upload "$TAG" "/tmp/out/$NAME" --repo "$REPO" --clobber
+          gh release view "$TAG" --repo "$REPO" --json assets \
+            --jq '.assets[] | "ASSET \(.name) \(.size) \(.state)"'
