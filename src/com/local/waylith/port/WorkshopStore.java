@@ -742,6 +742,24 @@ final class WorkshopStore {
         return zf.getEntry(root + "About/About.xml") != null ? root : null;
     }
 
+    /** 给外部（合并进来的下载器收货口）用：目录命名规则一致。 */
+    static String safeDirName(String id, String title) {
+        return safeName(id, title);
+    }
+
+    /** 给外部用：按 packageId 在 ModsConfig 里启用。 */
+    static void enablePackage(Context c, String pkg) {
+        if (pkg == null || pkg.length() == 0) return;
+        try {
+            new WorkshopStore(c, new Sink() {
+                public void onChange() { }
+
+                public void onStatus(String s) { }
+            }).enableInConfig(pkg);
+        } catch (Throwable ignore) {
+        }
+    }
+
     private static String safeName(String id, String title) {
         String t = title == null ? "" : title.trim();
         StringBuilder sb = new StringBuilder();
@@ -765,7 +783,7 @@ final class WorkshopStore {
     }
 
     /** 在 ModsConfig 里启用（追加到 activeMods 末尾，不动玩家已有顺序）。 */
-    private void enableInConfig(String packageId) {
+    void enableInConfig(String packageId) {
         try {
             File cfg = configFile(app);
             if (cfg == null || !cfg.isFile()) return;

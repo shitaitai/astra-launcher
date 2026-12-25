@@ -51,7 +51,9 @@ import java.util.List;
  *   下载 —— 创意工坊、导入整合包、检查更新；
  *   工具 —— 模组管理、排序管理、存档、兼容诊断、导出日志。
  *
- * 全部用系统控件拼，配色只走 PclUi 的蓝白两族；旧版自绘界面仍保留在「版本设置 → 旧版界面」。
+ * 全部用系统控件拼，配色只走 PclUi 的蓝白两族；导入、更新、发布台、补丁、路径日志、
+ * 模组、存档、诊断、贴图压缩这些原来散在旧活动里的功能，全部在这套蓝白页里重做，
+ * 不再往旧界面跳。
  */
 public class PclHomeActivity extends Activity {
 
@@ -102,11 +104,57 @@ public class PclHomeActivity extends Activity {
         }, "pcl-order-sync").start();
         // 图标提前备好：名字对上资源表就拉一次落盘，之后版本选择是秒开
         PackIcons.warm(this);
+        // 无人值守自检：am start ... --ez ws_probe true / --es ws_get <id> [--es ws_proxy 127.0.0.1:7890]
+        // 收货口自检：am start ... --ez ws_intake true  → 扫一遍并把内部目录树写到外部 ws_intake_probe.txt
+        try {
+            Intent src = getIntent();
+            if (src != null && src.getBooleanExtra("ws_quick", false)) {
+                Intent wq = new Intent(this, WsQuickActivity.class);
+                String q0 = src.getStringExtra("ws_q");
+                if (q0 != null) wq.putExtra("ws_q", q0);
+                startActivity(wq);
+            }
+            if (src != null && src.getBooleanExtra("ws_intake", false)) {
+                WsIntake.probe(this);
+                WsIntake.sweepAsync(this, null);
+            }
+        } catch (Throwable ignore) {
+        }
+        try {
+            Intent src = getIntent();
+            if (src != null && (src.getBooleanExtra("ws_probe", false) || src.hasExtra("ws_get"))) {
+                Intent wi = new Intent(this, WorkshopActivity.class);
+                wi.putExtra("ws_probe", src.getBooleanExtra("ws_probe", false));
+                wi.putExtra("ws_get", src.getStringExtra("ws_get"));
+                wi.putExtra("ws_proxy", src.getStringExtra("ws_proxy"));
+                wi.putExtra("ws_direct", src.getBooleanExtra("ws_direct", false));
+                startActivity(wi);
+            }
+        } catch (Throwable ignore) {
+        }
+    }
+
+    /** 已在运行时再次带参拉起（adb 自检）也能触发；singleTask 不会重走 onCreate。 */
+    @Override
+    protected void onNewIntent(android.content.Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        try {
+            if (intent != null && (intent.getBooleanExtra("ws_probe", false) || intent.hasExtra("ws_get"))) {
+                android.content.Intent wi = new android.content.Intent(this, WorkshopActivity.class);
+                wi.putExtra("ws_probe", intent.getBooleanExtra("ws_probe", false));
+                wi.putExtra("ws_get", intent.getStringExtra("ws_get"));
+                wi.putExtra("ws_proxy", intent.getStringExtra("ws_proxy"));
+                wi.putExtra("ws_direct", intent.getBooleanExtra("ws_direct", false));
+                wi.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(wi);
+            }
+        } catch (Throwable ignore) {
+        }
     }
 
     @Override
-    public void onConfigurationChanged(android.content.res.Configuration cfg) {
-        super.onConfigurationChanged(cfg);
+    public void onConfigurationChanged(android.content.res.Configuration cfg) {        super.onConfigurationChanged(cfg);
         // 横竖屏都允许，转屏后按新方向重排（竖屏一列、横屏左右两栏）
         showTab(tab);
         ui.postDelayed(new Runnable() {
@@ -761,13 +809,13 @@ public class PclHomeActivity extends Activity {
             public void run() { open(WorkshopActivity.class); }
         });
         entry("导入整合包", "从手机里挑一个 zip，自动解包装机", new Runnable() {
-            public void run() { openClass(OLD_LAUNCHER); }
+            public void run() { open(ImportPclActivity.class); }
         });
         entry("检查更新", "看启动器有没有新版本", new Runnable() {
-            public void run() { open(AstraHubActivity.class); }
+            public void run() { open(UpdatePclActivity.class); }
         });
         entry("整合包发布台", "看作者新发的包与封面", new Runnable() {
-            public void run() { open(AstraHubActivity.class); }
+            public void run() { open(FeedPclActivity.class); }
         });
     }
 
@@ -776,7 +824,7 @@ public class PclHomeActivity extends Activity {
     private void pageTools() {
         body.addView(section("模组"));
         entry("模组管理", "启用 / 停用 / 看依赖与冲突", new Runnable() {
-            public void run() { open(ModToolsActivity.class); }
+            public void run() { open(ModsPclActivity.class); }
         });
         entry("排序管理", "默认排序 · 另存 · 重命名 · 一键套用", new Runnable() {
             public void run() { open(OrderBookActivity.class); }
@@ -784,21 +832,24 @@ public class PclHomeActivity extends Activity {
 
         body.addView(section("游戏"));
         entry("存档", "备份 / 还原 / 清理", new Runnable() {
-            public void run() { open(SavesActivity.class); }
+            public void run() { open(SavesPclActivity.class); }
         });
         entry("兼容诊断", "一键自检并生成报告", new Runnable() {
-            public void run() { open(CompatActivity.class); }
+            public void run() { open(DiagPclActivity.class); }
         });
         entry("贴图压缩", "省内存，救低配机", new Runnable() {
-            public void run() { open(TexToolActivity.class); }
+            public void run() { open(TexPclActivity.class); }
         });
 
         body.addView(section("其它"));
         entry("主页背景", "传图片或视频当背景 · 当前：" + BgSkin.label(this), new Runnable() {
             public void run() { sheetBackground(); }
         });
-        entry("旧版界面", "原来的全功能面板（导入、路径、日志等）", new Runnable() {
-            public void run() { open(AstraHubActivity.class); }
+        entry("补丁中心", "只换文件的轻量更新 · 可回滚", new Runnable() {
+            public void run() { open(PatchPclActivity.class); }
+        });
+        entry("路径与日志", "复制目录 · 看 Log output.txt · 反馈作者", new Runnable() {
+            public void run() { open(PathLogPclActivity.class); }
         });
     }
 
@@ -838,19 +889,6 @@ public class PclHomeActivity extends Activity {
         }
     }
 
-    /** 旧版界面里的活动只有 smali、没有源码类，只能按类名拉起。 */
-    private void openClass(String fqcn) {
-        try {
-            Intent i = new Intent();
-            i.setClassName(this, fqcn);
-            startActivity(i);
-        } catch (Throwable t) {
-            toast("打不开：" + t.getMessage());
-        }
-    }
-
-    private static final String OLD_LAUNCHER = "com.local.waylith.port.AstraLauncherActivity";
-
     // ================================================================= 动作
 
     private void launchGame() {
@@ -865,7 +903,7 @@ public class PclHomeActivity extends Activity {
                     .setTitle("还没导入游戏")
                     .setMessage("先去「下载 → 导入整合包」选一个 zip，装好之后再点启动。")
                     .setPositiveButton("去导入", new DialogInterface.OnClickListener() {
-                        public void onClick(DialogInterface d, int w) { openClass(OLD_LAUNCHER); }
+                        public void onClick(DialogInterface d, int w) { open(ImportPclActivity.class); }
                     })
                     .setNegativeButton("取消", null)
                     .show();
@@ -951,7 +989,7 @@ public class PclHomeActivity extends Activity {
         add.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 dismissSheet();
-                openClass(OLD_LAUNCHER);
+                open(ImportPclActivity.class);
             }
         });
         rows.addView(add, new LinearLayout.LayoutParams(
@@ -1080,10 +1118,11 @@ public class PclHomeActivity extends Activity {
                 "模组排序（默认排序 / 另存 / 重命名）",
                 "语言（简体中文）",
                 "主页背景（图片 / 视频）",
-                "内存档位",
+                "内存档位 · 当前 " + MemoryCtl.shortMem(MemoryCtl.limitMb(this)),
                 "整合包信息与版本",
                 "兼容诊断",
-                "旧版界面（高级）"
+                "补丁中心",
+                "路径与日志"
         };
         new AlertDialog.Builder(this)
                 .setTitle("版本设置")
@@ -1093,14 +1132,62 @@ public class PclHomeActivity extends Activity {
                             case 0: open(OrderBookActivity.class); break;
                             case 1: languageDialog(); break;
                             case 2: sheetBackground(); break;
-                            case 3: toast("内存档位在旧版界面「路径设置」里，已自动按机型分配"); break;
+                            case 3: sheetMemory(); break;
                             case 4: infoDialog(); break;
-                            case 5: open(CompatActivity.class); break;
-                            default: open(AstraHubActivity.class); break;
+                            case 5: open(DiagPclActivity.class); break;
+                            case 6: open(PatchPclActivity.class); break;
+                            default: open(PathLogPclActivity.class); break;
                         }
                     }
                 })
                 .setNegativeButton("关闭", null)
+                .show();
+    }
+
+    /** 内存档位：整机量 → 推荐 / 偏高一档的提示都在 MemoryCtl 里算，这里只做选择。 */
+    private void sheetMemory() {
+        final int total = MemoryCtl.totalMb(this);
+        final int ceil = MemoryCtl.ceilingMb(this);
+        final int auto = MemoryCtl.autoMbFor(total);
+        final int max = MemoryCtl.maxMb(this);
+        final int cur = MemoryCtl.limitMb(this);
+        final int[] picks = {0, 2048, 3072, 4096, 5120, 6144, 8192, 10240, 12288, 16384};
+        final List<Integer> vals = new ArrayList<Integer>();
+        final List<String> names = new ArrayList<String>();
+        vals.add(0);
+        names.add("自动 · 约 " + MemoryCtl.shortMem(auto) + "（推荐）" + (cur <= 0 ? " ← 当前" : ""));
+        for (int i = 1; i < picks.length; i++) {
+            int mb = picks[i];
+            if (mb > max) continue;
+            if (mb < auto / 2 && mb != cur) continue;
+            vals.add(mb);
+            names.add(MemoryCtl.shortMem(mb)
+                    + (mb > ceil ? " · 偏高一档，容易被系统杀" : "")
+                    + (mb == cur ? " ← 当前" : ""));
+        }
+        // 当前值不在档位表里（比如旧版滑块拖到过顶格）时也要能看到并选回来
+        if (cur > 0 && !vals.contains(Integer.valueOf(cur))) {
+            int at = 1;
+            while (at < vals.size() && vals.get(at) < cur) at++;
+            vals.add(at, cur);
+            names.add(at, MemoryCtl.shortMem(cur) + " ← 当前"
+                    + (cur > ceil ? " · 偏高一档，容易被系统杀" : ""));
+        }
+        final int[] out = new int[vals.size()];
+        for (int i = 0; i < out.length; i++) out[i] = vals.get(i);
+        new AlertDialog.Builder(this)
+                .setTitle("内存档位（整机 " + total + " MB · 建议 ≤ "
+                        + MemoryCtl.shortMem(ceil) + "）")
+                .setItems(names.toArray(new String[0]), new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        int mb = out[w];
+                        boolean ok = MemoryCtl.apply(PclHomeActivity.this, mb);
+                        toast(ok ? ("内存已设为 " + MemoryCtl.shortMem(mb))
+                                : "没找到 game/RimWorld.runtimeconfig.json，导包后才能写");
+                        recreate();
+                    }
+                })
+                .setNegativeButton("取消", null)
                 .show();
     }
 

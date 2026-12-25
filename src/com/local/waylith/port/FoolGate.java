@@ -253,16 +253,10 @@ public class FoolGate extends Activity {
     void onAdvanced() {
         try {
             Intent i = new Intent();
-            i.setClassName(this, "com.local.waylith.port.AstraHubActivity");
+            i.setClassName(this, "com.local.waylith.port.PclHomeActivity");
             startActivity(i);
         } catch (Throwable th) {
-            try {
-                Intent i = new Intent();
-                i.setClassName(this, "com.local.waylith.port.AstraLauncherActivity");
-                startActivity(i);
-            } catch (Throwable th2) {
-                fail("打开高级界面失败：" + th2);
-            }
+            fail("打开启动器主页失败：" + th);
         }
     }
 

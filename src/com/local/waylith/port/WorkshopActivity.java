@@ -1,6 +1,7 @@
 package com.local.waylith.port;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Bundle;
@@ -73,6 +74,22 @@ public class WorkshopActivity extends Activity {
 
     private static final String PREF = "astra_hub";
     private static final String K_RELAY = "ws_relay";
+    private static final String K_DIRECT = "ws_direct_on";
+    private static final String K_WSPROXY = "ws_proxy";
+    private static final String K_MIRROR = "ws_mirror";
+
+    /** 镜像源：我们的服务器（frp 公网穿透）在线时的地址。 */
+    private EditText mirrorInput;
+    private Button mirrorBtn;
+    private TextView mirrorState;
+
+    /** Steam 直连（匿名 CM）开关；关掉就只用中转。 */
+    private boolean directOn = true;
+    private EditText wsProxyInput;
+    private Button directBtn;
+    private Button wsProbeBtn;
+    /** 直连最近一次的环节日志，方便报错时看卡在哪。 */
+    private volatile String directTrace = "";
 
     private final List<Item> items = new ArrayList<Item>();
     private final Map<String, File> localIds = new HashMap<String, File>();
@@ -115,7 +132,69 @@ public class WorkshopActivity extends Activity {
             }
         });
         buildUi();
+        directOn = getSharedPreferences(PREF, MODE_PRIVATE).getBoolean(K_DIRECT, true);
+        if (directBtn != null) {
+            directBtn.setText(directOn ? "直连：开" : "直连：关");
+            directBtn.setTextColor(directOn ? C_OK : C_SUB);
+        }
+        String px = getSharedPreferences(PREF, MODE_PRIVATE).getString(K_WSPROXY, "");
+        if (wsProxyInput != null) wsProxyInput.setText(px);
+        WsNet.setProxy(px);
         scanLocal();
+        handleDebugIntent(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent it) {
+        super.onNewIntent(it);
+        setIntent(it);
+        handleDebugIntent(it);
+    }
+
+    /** 自检入口：adb 拉起主页带 ws_probe / ws_get / ws_proxy 就能无人值守跑一遍并把结果落盘。 */
+    private void handleDebugIntent(Intent it) {        if (it == null) return;
+        // 自检时允许显式关掉中转前缀（中转挂了会把整条链路拖成 timeout）
+        if (it.getBooleanExtra("ws_direct", false)) {
+            getSharedPreferences(PREF, MODE_PRIVATE).edit().putString(K_RELAY, "").apply();
+            relayBaseCache = "";
+            if (relayInput != null) relayInput.setText("");
+        }
+        String px = it.getStringExtra("ws_proxy");
+        if (px != null) {
+            if (wsProxyInput != null) wsProxyInput.setText(px);
+            applyProxy();
+        }
+        if (it.getBooleanExtra("ws_probe", false)) {
+            writeProbe("probe start · " + WsNet.proxyDesc());
+            probeDirect();
+            return;
+        }
+        final String gid = it.getStringExtra("ws_get");
+        if (gid != null && gid.trim().length() > 0) {
+            final Item x = new Item();
+            x.id = gid.trim();
+            x.title = "自检条目 " + x.id;
+            items.add(x);
+            render();
+            new Thread(new Runnable() {
+                public void run() {
+                    boolean ok = fetchOneAny(x, relayBase(), 0);
+                    writeProbe("ws_get " + gid + " ok=" + ok + "\n" + directTrace);
+                    android.util.Log.i("AstraWs", "ws_get " + gid + " ok=" + ok);
+                }
+            }, "ws-selfcheck").start();
+        }
+    }
+
+    private void writeProbe(String s) {
+        try {
+            File f = new File(ext(), "ws_probe.txt");
+            FileOutputStream o = new FileOutputStream(f, false);
+            o.write(s.getBytes("UTF-8"));
+            o.close();
+        } catch (Throwable ignore) {
+        }
+        android.util.Log.i("AstraWs", s);
     }
 
     private File ext() {
@@ -328,6 +407,124 @@ public class WorkshopActivity extends Activity {
 
         tools.addView(relayRow, rlp);
 
+        // —— Steam 直连（匿名 CM）：开关 / 代理 / 测通路 / 拉起加速器 ——
+        wsProxyInput = new EditText(this);
+        wsProxyInput.setHint("（可选）本机代理 127.0.0.1:7890，用于 Steam 直连");
+        wsProxyInput.setHintTextColor(P5.DIM);
+        wsProxyInput.setTextColor(C_TEXT);
+        wsProxyInput.setTextSize(11);
+        wsProxyInput.setSingleLine(true);
+        wsProxyInput.setBackground(P5.slant(this, P5.BLACK, P5.LINE, 1.2f, 6));
+        LinearLayout.LayoutParams wplp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        wplp.leftMargin = dp(16);
+        wplp.rightMargin = dp(16);
+        wplp.topMargin = dp(4);
+        tools.addView(wsProxyInput, wplp);
+
+        LinearLayout wsRow = new LinearLayout(this);
+        wsRow.setOrientation(LinearLayout.HORIZONTAL);
+        wsRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        wlp.leftMargin = dp(16);
+        wlp.rightMargin = dp(16);
+        wlp.topMargin = dp(4);
+
+        directBtn = mkBtn(directOn ? "直连：开" : "直连：关", C_PANEL, directOn ? C_OK : C_SUB);
+        directBtn.setTextSize(12);
+        directBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { toggleDirect(); }
+        });
+        wsRow.addView(directBtn, lp(1f));
+
+        wsProbeBtn = mkBtn("测直连", C_PANEL, C_GOLD);
+        wsProbeBtn.setTextSize(12);
+        wsProbeBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { probeDirect(); }
+        });
+        wsRow.addView(wsProbeBtn, lp(0.9f));
+
+        Button accel = mkBtn("加速器", C_PANEL, C_ACCENT);
+        accel.setTextSize(12);
+        accel.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { openAccelerator(); }
+        });
+        wsRow.addView(accel, lp(0.9f));
+
+        Button px7890 = mkBtn("7890", C_PANEL, C_SUB);
+        px7890.setTextSize(12);
+        px7890.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (wsProxyInput != null) wsProxyInput.setText("127.0.0.1:7890");
+                applyProxy();
+                toast("代理已设为 127.0.0.1:7890");
+            }
+        });
+        wsRow.addView(px7890, lp(0.7f));
+
+        tools.addView(wsRow, wlp);
+
+        // —— 镜像源：我们的服务器（frp 穿透）在线就用它，离线自动回直连 ——
+        LinearLayout mRow = new LinearLayout(this);
+        mRow.setOrientation(LinearLayout.HORIZONTAL);
+        mRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        mlp.leftMargin = dp(16);
+        mlp.rightMargin = dp(16);
+        mlp.topMargin = dp(4);
+
+        mirrorInput = new EditText(this);
+        mirrorInput.setHint("镜像服务器 " + WsMirror.DEF);
+        mirrorInput.setHintTextColor(P5.DIM);
+        mirrorInput.setTextColor(C_TEXT);
+        mirrorInput.setTextSize(11);
+        mirrorInput.setSingleLine(true);
+        mirrorInput.setBackground(P5.slant(this, P5.BLACK, P5.LINE, 1.2f, 6));
+        mirrorInput.setText(getSharedPreferences(PREF, MODE_PRIVATE).getString(K_MIRROR, ""));
+        mRow.addView(mirrorInput, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        mirrorBtn = mkBtn("检测镜像", C_PANEL, C_ACCENT);
+        mirrorBtn.setTextSize(12);
+        LinearLayout.LayoutParams mblp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        mblp.leftMargin = dp(6);
+        mRow.addView(mirrorBtn, mblp);
+        mirrorBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { checkMirror(true); }
+        });
+
+        tools.addView(mRow, mlp);
+
+        mirrorState = new TextView(this);
+        mirrorState.setTextColor(C_SUB);
+        mirrorState.setTextSize(11);
+        mirrorState.setPadding(dp(18), dp(4), dp(16), 0);
+        tools.addView(mirrorState);
+
+        // —— 内置社区工坊下载器（把 top.apricityx.workshop 解包并入本 APK）——
+        // 默认走「工坊速装」极简页（粘贴链接/ID 一键装），它的原界面留在极简页兜底。
+        Button wsdlBtn = mkBtn("工坊速装（粘贴链接 → 一键进 mods）", C_PANEL, C_ACCENT);
+        wsdlBtn.setTextSize(12);
+        LinearLayout.LayoutParams wdlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        wdlp.leftMargin = dp(16);
+        wdlp.rightMargin = dp(16);
+        wdlp.topMargin = dp(6);
+        wsdlBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                try {
+                    startActivity(new Intent(WorkshopActivity.this, WsQuickActivity.class));
+                } catch (Throwable t) {
+                    toast("速装页启动失败：" + t);
+                    startWsdl();
+                }
+            }
+        });
+        tools.addView(wsdlBtn, wdlp);
+
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setPadding(dp(16), dp(8), dp(16), dp(4));
@@ -380,6 +577,10 @@ public class WorkshopActivity extends Activity {
         page.addView(scriptPreview);
 
         setContentView(root);
+        // 打开就报到一次：镜像服务器在线与否直接写在页面上，不用用户点
+        ui.postDelayed(new Runnable() {
+            public void run() { checkMirror(false); }
+        }, 300);
     }
 
     private Button mkBtn(String t, int bg, int fg) {
@@ -894,8 +1095,84 @@ public class WorkshopActivity extends Activity {
         return v;
     }
 
-    private void testRelay() {
-        final String base = relayBase();
+    /** 内置社区工坊下载器（解包并入的 top.apricityx.workshop）的包名。 */
+    static final String WSDL_PKG = "top.apricityx.workshop";
+    private static volatile boolean wsdlInited = false;
+
+    /** 内置下载器靠自己的 Application 初始化下载目录与网络客户端，进程里必须替它跑一次。 */
+    static void initWsdlApp(android.content.Context ctx) {
+        wsdlInited = WsdlHost.init(ctx);
+    }
+
+    private void startWsdl() {
+        try {
+            WsdlHost.open(this);
+        } catch (Throwable t) {
+            toast("内置下载器启动失败：" + t);
+        }
+    }
+
+    /** 回到工坊页就收一次货：下载器下完的 zip → game/Mods + 排序启用。 */
+    @Override
+    protected void onResume() {
+        super.onResume();
+        try {
+            WsIntake.sweepAsync(this, new Runnable() {
+                public void run() {
+                    runOnUiThread(new Runnable() {
+                        public void run() {
+                            int n = WsIntake.lastInstalled;
+                            if (n > 0) toast("下载器新下的 " + n + " 个模组已进 game/Mods 并启用排序");
+                            try { scanLocal(); } catch (Throwable ignore) { }
+                        }
+                    });
+                }
+            });
+        } catch (Throwable ignore) {
+        }
+    }
+
+    /** 检测镜像服务器（我们自己的中转）是否在线，结果同时喂给 WsMirror。 */
+    private void checkMirror(final boolean toastIt) {
+        String v = mirrorInput == null ? "" : mirrorInput.getText().toString().trim();
+        if (v.length() == 0) v = WsMirror.DEF;
+        final String base = WsMirror.norm(v);
+        WsMirror.base = base;
+        getSharedPreferences(PREF, MODE_PRIVATE).edit().putString(K_MIRROR, base).apply();
+        if (mirrorState != null) {
+            mirrorState.setTextColor(C_SUB);
+            mirrorState.setText("镜像源 " + base + " 检测中…");
+        }
+        if (mirrorBtn != null) mirrorBtn.setEnabled(false);
+        new Thread(new Runnable() {
+            public void run() {
+                final int ms = WsMirror.ping();
+                ui.post(new Runnable() {
+                    public void run() {
+                        if (mirrorBtn != null) mirrorBtn.setEnabled(true);
+                        if (mirrorState != null) {
+                            if (ms > 0) {
+                                mirrorState.setTextColor(C_OK);
+                                mirrorState.setText("镜像源 服务器在线 " + ms + "ms · 工坊下载走服务器加速（" + base + "）");
+                            } else if (ms == -2) {
+                                mirrorState.setTextColor(C_GOLD);
+                                mirrorState.setText("镜像源 服务器在线，但还没有镜像接口（服务器需要更新 relay）");
+                            } else {
+                                mirrorState.setTextColor(P5.GOLD);
+                                mirrorState.setText("镜像源 服务器离线 · 下载自动回退直连（" + WsMirror.note + "）");
+                            }
+                        }
+                        if (toastIt) {
+                            toast(ms > 0 ? "镜像源在线 " + ms + "ms"
+                                    : (ms == -2 ? "服务器在线但无镜像接口" : "镜像源离线"));
+                        }
+                    }
+                });
+            }
+        }, "ws-mirror-ping").start();
+    }
+
+    private void testRelay() {        final String base = relayBase();
         if (base.length() == 0) { toast("先填中转地址，例如 http://192.168.1.5:8765"); return; }
         relayTestBtn.setEnabled(false);
         status.setText("测连接 " + base + " …");
@@ -935,7 +1212,7 @@ public class WorkshopActivity extends Activity {
                 List<Item> todo = new ArrayList<Item>();
                 for (Item it : items) if (!it.installed) todo.add(it);
                 for (Item it : todo) {
-                    if (fetchOneViaRelay(it, base)) okN++; else bad++;
+                    if (fetchOneAny(it, base, 0)) okN++; else bad++;
                 }
                 final int a = okN, b = bad;
                 ui.post(new Runnable() {
@@ -954,7 +1231,7 @@ public class WorkshopActivity extends Activity {
         if (base.length() == 0) { toast("先在下面填中转地址（电脑跑 relay）"); return; }
         new Thread(new Runnable() {
             public void run() {
-                boolean ok = fetchOneViaRelay(it, base);
+                boolean ok = fetchOneAny(it, base, 0);
                 final boolean fok = ok;
                 ui.post(new Runnable() {
                     public void run() {
@@ -969,6 +1246,191 @@ public class WorkshopActivity extends Activity {
     /** 走中转拉一条工坊条目并装进 game/Mods，返回是否成功。 */
     private boolean fetchOneViaRelay(final Item it, final String base) {
         return fetchOneViaRelay(it, base, 0);
+    }
+
+    // =====================================================================
+    // Steam 直连：匿名 CM 直拉工坊内容，失败自动降级到中转
+    // =====================================================================
+
+    private void toggleDirect() {
+        directOn = !directOn;
+        getSharedPreferences(PREF, MODE_PRIVATE).edit().putBoolean(K_DIRECT, directOn).apply();
+        if (directBtn != null) {
+            directBtn.setText(directOn ? "直连：开" : "直连：关");
+            directBtn.setTextColor(directOn ? C_OK : C_SUB);
+        }
+        toast(directOn ? "工坊下载优先走手机直连，失败自动转中转" : "已切回只走电脑中转");
+    }
+
+    /** 把输入框里的代理写进网络层并持久化。 */
+    private void applyProxy() {
+        String v = wsProxyInput == null ? "" : wsProxyInput.getText().toString().trim();
+        String bad = WsNet.setProxy(v);
+        if (bad != null) {
+            toast(bad);
+            return;
+        }
+        getSharedPreferences(PREF, MODE_PRIVATE).edit().putString(K_WSPROXY, v).apply();
+    }
+
+    /** 测直连：WebAPI 与匿名 CM 两条链路，结果写状态栏和日志区。 */
+    private void probeDirect() {
+        applyProxy();
+        final String s0 = "测直连中（" + WsNet.proxyDesc() + "）…";
+        ui.post(new Runnable() {
+            public void run() { status.setText(s0); }
+        });
+        new Thread(new Runnable() {
+            public void run() {
+                final String rep;
+                try {
+                    rep = WsDirect.probe(new WsDirect.Sink() {
+                        public void log(String line) {
+                            directTrace = trim(directTrace + line + "\n");
+                        }
+
+                        public void progress(long done, long total) {
+                        }
+                    });
+                } catch (Throwable t) {
+                    showLog("测直连异常：" + t + "\n" + directTrace);
+                    return;
+                }
+                directTrace = rep;
+                writeProbe(rep);
+                showLog(rep);
+            }
+        }, "ws-probe").start();
+    }
+
+    /** 拉起手机上的加速器（Clash Meta / UU / v2rayNG 等），拉起后用户自己点加速。 */
+    private void openAccelerator() {
+        String[][] cands = new String[][]{
+                {"com.github.metacubex.clash.meta", "Clash Meta"},
+                {"com.github.kr328.clash", "Clash"},
+                {"com.netease.uu", "网易UU加速器"},
+                {"com.netease.uuremote", "UU远程"},
+                {"com.v2ray.ang", "v2rayNG"},
+                {"io.nekohasekai.sfa", "SagerNet"},
+                {"com.hiddenproxy", "HiddenProxy"},
+                {"com.tencent.tmgp.sgame", ""}
+        };
+        Intent best = null;
+        String name = null;
+        for (String[] c : cands) {
+            if (c[0].length() == 0) continue;
+            Intent i = getPackageManager().getLaunchIntentForPackage(c[0]);
+            if (i != null) {
+                best = i;
+                name = c[1];
+                break;
+            }
+        }
+        if (best == null) {
+            toast("没找到已装的加速器，装 Clash Meta 或 v2rayNG 后代理填 127.0.0.1:7890");
+            return;
+        }
+        try {
+            startActivity(best);
+            toast("已拉起 " + name + "，开加速后回来点「测直连」");
+        } catch (Throwable t) {
+            toast("拉起失败：" + t.getMessage());
+        }
+    }
+
+    private void showLog(final String s) {
+        ui.post(new Runnable() {
+            public void run() {
+                if (status != null) status.setText(s.split("\n")[0]);
+                if (scriptPreview != null) scriptPreview.setText(s);
+            }
+        });
+    }
+
+    private static String trim(String s) {
+        return s.length() > 4000 ? s.substring(s.length() - 4000) : s;
+    }
+
+    /** 统一入口：直连优先，失败或关闭时降级到中转。 */
+    private boolean fetchOneAny(final Item it, final String base, final int depth) {
+        if (directOn) {
+            it.working = true;
+            setNote(it, "直连：" + WsNet.proxyDesc());
+            directTrace = "";
+            File work = new File(getCacheDir(), "astra_ws");
+            if (!work.isDirectory()) work.mkdirs();
+            File cache = new File(getCacheDir(), "astra_ws_chunks");
+            if (!cache.isDirectory()) cache.mkdirs();
+            WsDirect.Result r;
+            try {
+                r = WsDirect.fetch(it.id, work, cache, new WsDirect.Sink() {
+                    public void log(String line) {
+                        directTrace = trim(directTrace + line + "\n");
+                        final String head = line;
+                        ui.post(new Runnable() {
+                            public void run() {
+                                if (status != null) status.setText(head);
+                            }
+                        });
+                    }
+
+                    public void progress(long done, long total) {
+                        if (total <= 0) return;
+                        final String s = "直连下载 " + (done * 100 / total) + "%（"
+                                + fmtSize(done) + " / " + fmtSize(total) + "）";
+                        ui.post(new Runnable() {
+                            public void run() {
+                                if (status != null) status.setText(s);
+                            }
+                        });
+                    }
+                });
+            } catch (Throwable t) {
+                r = new WsDirect.Result();
+                r.msg = "直连异常：" + t;
+            }
+            if (r.ok && r.zip != null && r.zip.isFile()) {
+                boolean ok = installZip(it, r.zip, r.route, base, depth);
+                r.zip.delete();
+                if (ok) return true;
+            }
+            setNote(it, "直连失败→转中转：" + r.msg);
+            ui.post(new Runnable() {
+                public void run() {
+                    if (status != null) status.setText("直连失败→转中转（" + it.id + "）");
+                }
+            });
+        }
+        if (base == null || base.length() == 0) {
+            setNote(it, "直连没成，也没填中转地址");
+            return fail(it);
+        }
+        return fetchOneViaRelay(it, base, depth);
+    }
+
+    /** 把一个 zip 装进 game/Mods，并补前置、落位。 */
+    private boolean installZip(final Item it, File zip, String route, String base, int depth) {
+        setNote(it, "解压安装（" + route + "）…");
+        WorkshopStore.Item w = new WorkshopStore.Item();
+        w.id = it.id;
+        w.title = it.title;
+        String msg = store.install(zip, w);
+        if (msg != null) {
+            setNote(it, "安装失败：" + msg);
+            return fail(it);
+        }
+        it.installed = true;
+        it.working = false;
+        it.note = "已装 " + fmtSize(zip.length()) + " · " + route;
+        it.err = null;
+        ui.post(new Runnable() {
+            public void run() {
+                render();
+            }
+        });
+        installDeps(it.id, store.pkgOfWorkshopId(it.id), base, depth);
+        AutoOrder.place(WorkshopActivity.this, store.pkgOfWorkshopId(it.id), null);
+        return true;
     }
 
     /** depth：前置递归深度，0 = 用户点的，1~2 = 自动补的前置。 */
@@ -1063,7 +1525,7 @@ public class WorkshopActivity extends Activity {
             Item child = new Item();
             child.id = did;
             child.title = dtitle;
-            boolean ok = fetchOneViaRelay(child, base, depth + 1);
+            boolean ok = fetchOneAny(child, base, depth + 1);
             if (!ok) {
                 final String s3 = "前置没装上：" + label;
                 ui.post(new Runnable() { public void run() { status.setText(s3); } });
