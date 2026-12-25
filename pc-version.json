@@ -2,7 +2,7 @@
   "version": "5.1.1",
   "exe": "https://github.com/shitaitai/astra-launcher/releases/download/pc-v5.1.1/astra-pc-5.1.1.exe",
   "size": 88024576,
-  "sha256": "8f5b2af80ef1dc6bab380d8ed723b87277648c8bddd9508b5ee6eeab16a6c834",
+  "sha256": "f82bbe35a0b418013d2c54d839e95a88e784112b6eab033179a05425322d23b8",
   "date": "2026-12-25",
   "changelog": "5.1A 年度版进入 PC 更新通道（版本号从 1.7.x 跳到 5.1.x，界面为 P3 风格大改版，主页右侧五入口、左侧 01~07 分区）\n修复：主页「模组管理」点了不启动 RimCrow——该入口原先接在旧的模组依赖网状图上，内部 RimCrow 入口在新主页里不显示，等于没有入口；现已直连 RimCrow\n修复：找不到 RimCrow 时不再弹「没找到 RimSort」的误导提示，改为说明 RimCrow 应放在哪，并自动打开内置模组网状图兜底\n优化：启动 RimCrow 前给出「首次启动要解包，十几秒」的状态提示，避免误以为卡死",
   "minVersion": "1.6.0",
