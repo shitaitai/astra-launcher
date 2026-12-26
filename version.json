@@ -1,14 +1,14 @@
 {
-  "version": "2026",
-  "versionCode": 131,
-  "apk": "https://github.com/shitaitai/astra-launcher/releases/download/v2026/astra-2026.apk",
-  "size": 106415117,
-  "sha256": "d431edafcc2a379a822044609aa7cad689d579b2a62266a275e16e0fa8ac0672",
-  "date": "2026-12-25",
-  "changelog": "2026 年度版 · 应用改名 PE创世神启动器2026年度版 + 图标加 2026；创意工坊并进启动器，只留搜索/筛选/下载，每行带封面、标题中文译名（英文原名小字对照），支持中文反查英文；下载完成自动进 game/Mods 并启用排序；更新下载改多源自动降级 + 断点续传，慢源 8 秒自动换，国内网络也能下完；中转服务兼作镜像，工坊页显示镜像在线状态",
-  "mirror": "https://aka.doubaocdn.com/s/OoRKH7tmjN",
+  "version": "2026.142",
+  "versionCode": 142,
+  "apk": "https://github.com/shitaitai/astra-launcher/releases/download/v2026.142/astra-2026.142.apk",
+  "size": 137946327,
+  "sha256": "2c0e0c1a2065f7d47525a517dffeb04623178ae7135c56386f5e2034deab3f65",
+  "date": "2026-12-26",
+  "changelog": "v2026.142：内置全量包首启自动安装（解本体+移植+装模组）不再停在待本体；修复排序导入丢掉官方本体+5DLC 导致模组 0/排序被清/黑屏；启动前 QuietFix（简体中文、uiScale、内存、PortMobile 1.7.4976）不再弹 Old game version；导入整合包新增进度条；导入其他整合包后会写进版本选择并设为当前",
+  "mirror": "https://github.com/shitaitai/astra-launcher/releases/download/v2026.142/astra-2026.142.apk",
   "mirrors": [
-    "https://aka.doubaocdn.com/s/OoRKH7tmjN",
-    "https://frp-boy.com:37429/api/apk/file/latest.apk"
+    "https://github.com/shitaitai/astra-launcher/releases/download/v2026.142/astra-2026.142.apk",
+    "https://ghproxy.net/https://github.com/shitaitai/astra-launcher/releases/download/v2026.142/astra-2026.142.apk"
   ]
 }
