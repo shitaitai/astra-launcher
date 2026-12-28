@@ -1,10 +1,10 @@
 {
-  "version": "5.1.2",
-  "exe": "https://github.com/shitaitai/astra-launcher/releases/download/pc-v5.1.2/astra-pc-5.1.2.exe",
-  "size": 88030208,
-  "sha256": "26eee0fbd0e617ecc3a318efd1f4bb1c5b1f879e1be8f6cf78fa25d2bb5a9f3c",
+  "version": "5.1.3",
+  "exe": "https://github.com/shitaitai/astra-launcher/releases/download/pc-v5.1.3/astra-pc-5.1.3.exe",
+  "size": 88264192,
+  "sha256": "a1e9a2cb6d3cdef8b20d7218f4cb1edc0cb4d7854948683b2d4c13b761fff718",
   "date": "2026-12-28",
-  "changelog": "5.1.2\n修复：二源通道·整合包定制委托单点了「盖章发出」后 A1 收不到订单 —— 旧版只是用 mailto 拉起玩家电脑的邮件客户端（多数电脑没配，等于没发）。现在改为启动器直接发到 A1 邮箱，发送成功才扣钥匙卡耐久，失败不扣并给出手动复制兜底。\n补发：旧版提交过委托单被扣的钥匙卡耐久，升级后首次启动一次性补回（每单 4 点）。\n修复：检查更新在 raw.githubusercontent 访问慢时会超时，现在失败会自动再试国内镜像（ghproxy / jsdelivr）。\n提示：之前提交的订单没有存档、收不回来，请重新提交一次。",
+  "changelog": "5.1.3\n新增：二源通道·定制委托单的刷卡动画换成视频（4 秒：钥匙卡滑入读卡槽 → 扫描光带 → 滑出），比原来逐帧重绘顺很多；没 ffmpeg 的机器仍用旧动画兜底。\n改动：检查更新改为自动提醒 —— 启动后后台检测到新版本，会直接弹出「检查更新」窗（每次启动最多弹一次）。\n沿用 5.1.2：订单直发到 A1 邮箱、旧订单耐久补发、更新源镜像回退。",
   "minVersion": "1.6.0",
   "channel": "pc"
 }
