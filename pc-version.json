@@ -1,10 +1,10 @@
 {
-  "version": "5.1.1",
-  "exe": "https://github.com/shitaitai/astra-launcher/releases/download/pc-v5.1.1/astra-pc-5.1.1.exe",
-  "size": 88024576,
-  "sha256": "f82bbe35a0b418013d2c54d839e95a88e784112b6eab033179a05425322d23b8",
-  "date": "2026-12-25",
-  "changelog": "5.1A 年度版进入 PC 更新通道（版本号从 1.7.x 跳到 5.1.x，界面为 P3 风格大改版，主页右侧五入口、左侧 01~07 分区）\n修复：主页「模组管理」点了不启动 RimCrow——该入口原先接在旧的模组依赖网状图上，内部 RimCrow 入口在新主页里不显示，等于没有入口；现已直连 RimCrow\n修复：找不到 RimCrow 时不再弹「没找到 RimSort」的误导提示，改为说明 RimCrow 应放在哪，并自动打开内置模组网状图兜底\n优化：启动 RimCrow 前给出「首次启动要解包，十几秒」的状态提示，避免误以为卡死",
+  "version": "5.1.2",
+  "exe": "https://github.com/shitaitai/astra-launcher/releases/download/pc-v5.1.2/astra-pc-5.1.2.exe",
+  "size": 88029696,
+  "sha256": "2714e62f2c5a058a6fc17ee26da84b191ac205d57e8d77b1a22dec7319e9e529",
+  "date": "2026-12-28",
+  "changelog": "5.1.2\n修复：二源通道·整合包定制委托单点了「盖章发出」后 A1 收不到订单 —— 旧版只是用 mailto 拉起玩家电脑的邮件客户端（多数电脑没配，等于没发）。现在改为启动器直接发到 A1 邮箱，发送成功才扣钥匙卡耐久，失败不扣并给出手动复制兜底。\n补发：旧版提交过委托单被扣的钥匙卡耐久，升级后首次启动一次性补回（每单 4 点）。\n提示：之前提交的订单没有存档、收不回来，请重新提交一次。",
   "minVersion": "1.6.0",
   "channel": "pc"
 }
