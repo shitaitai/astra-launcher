@@ -1,10 +1,10 @@
 {
-  "version": "5.1.5",
-  "exe": "https://github.com/shitaitai/astra-launcher/releases/download/pc-v5.1.5/astra-pc-5.1.5.exe",
-  "size": 94897664,
-  "sha256": "a0f82c8635e994707d595cefa80555406cbf9c2ec6063c8a8bd892e6898c5e46",
+  "version": "5.1.6",
+  "exe": "https://github.com/shitaitai/astra-launcher/releases/download/pc-v5.1.6/astra-pc-5.1.6.exe",
+  "size": 94907904,
+  "sha256": "c118b923f5e490b9c5f70c9c1cbd80b869b83dfbaf33568f9e13beaa43b5f068",
   "date": "2026-12-29",
-  "changelog": "5.1.5\n新增：整合包菜单改成真·点菜菜单（羊皮纸今日菜单 + 菜名点线价格 + 红点单章），打开有「拿起菜单」过渡，切换窗口加整屏「抬帘」过渡。\n优化：资源页改成第一次点进「资源」时才加载；去掉每帧整条导航栏重绘；背景视频晚起且不在前台时不合成；在线活动改后台拉取，启动更顺。\n新增：更新补发钥匙卡——版本更新后首次启动把仿制卡耐久补满到 4 点（每版一次，正式卡不受影响）。\n沿用 5.1.4：冒险者工会、新手引导 等。",
+  "changelog": "5.1.6\n新增：视频背景改用内置媒体解码器（Windows Media Foundation，系统自带，不再依赖外部 ffmpeg），按视频原始分辨率和原始帧率播放，清晰度和流畅度都恢复原样。\n修复：新手引导浮层不显示却挡住全部点击的问题；引导期间背景视频照常播放，起播更快。\n沿用：更新补发钥匙卡——本版首次启动把仿制卡耐久补满到 4 点。",
   "minVersion": "1.6.0",
   "channel": "pc"
 }
