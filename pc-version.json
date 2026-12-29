@@ -1,10 +1,10 @@
 {
-  "version": "5.1.9",
-  "exe": "https://github.com/shitaitai/astra-launcher/releases/download/pc-v5.1.9/astra-pc-5.1.9.exe",
-  "size": 101031936,
-  "sha256": "2194f772b5530153131ea44f7e0db27b8521870d5e0d2952994df935f4ca47e0",
+  "version": "5.2.0",
+  "exe": "https://github.com/shitaitai/astra-launcher/releases/download/pc-v5.2.0/astra-pc-5.2.0.exe",
+  "size": 101032448,
+  "sha256": "741b87f3dcef4fc32e097071d67971bfc2c931c67ed6fb7294402b590f7acbad",
   "date": "2026-12-29",
-  "changelog": "5.1.9\n修复：赞助版自定义背景图片 / 自定义视频背景不生效的问题（自定义图、视频都被页面背景层盖住了）。\n改进：自定义视频背景改为内置解码器播放，首次选择自动转轻量预览片循环播，4K60 原片不再卡 CPU；缩放窗口自动重建背景；工坊页同样生效。\n沿用：更新补发钥匙卡——本版首次启动把仿制卡耐久补满 4 点。",
+  "changelog": "5.2.0\n修复：新手引导中途卡死——引导进行中后台自动查到新版本会弹出「检查更新」窗，把引导层挡住，第 3 步点不动、只能任务管理器关掉。现在引导期间先挂起，走完或跳过引导后再弹更新窗。\n沿用：更新补发钥匙卡——本版首次启动把仿制卡耐久补满 4 点。",
   "minVersion": "1.6.0",
   "channel": "pc"
 }
