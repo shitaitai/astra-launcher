@@ -8,7 +8,7 @@ namespace Zogos
     /// <summary>轻量日志：内存环形缓冲 + 磁盘追加，供界面实时显示与诊断报告使用。</summary>
     public static class Log
     {
-        public const string Version = "5.1.8";
+        public const string Version = "5.1.9";
         /// <summary>界面上展示的版本名（带年度版字样）；Version 只用于检查更新的数字段比较。</summary>
         public const string VersionName = "5.1A 年度版";
         private static readonly object Sync = new object();
