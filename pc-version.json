@@ -1,10 +1,10 @@
 {
-  "version": "5.1.6",
-  "exe": "https://github.com/shitaitai/astra-launcher/releases/download/pc-v5.1.6/astra-pc-5.1.6.exe",
-  "size": 94907904,
-  "sha256": "c118b923f5e490b9c5f70c9c1cbd80b869b83dfbaf33568f9e13beaa43b5f068",
+  "version": "5.1.7",
+  "exe": "https://github.com/shitaitai/astra-launcher/releases/download/pc-v5.1.7/astra-pc-5.1.7.exe",
+  "size": 101012992,
+  "sha256": "2912fc86339d3714f4ed43123ed1af24303cac44bda2f3d2e2ecc33bfef3c1c4",
   "date": "2026-12-29",
-  "changelog": "5.1.6\n新增：视频背景改用内置媒体解码器（Windows Media Foundation，系统自带，不再依赖外部 ffmpeg），按视频原始分辨率和原始帧率播放，清晰度和流畅度都恢复原样。\n修复：新手引导浮层不显示却挡住全部点击的问题；引导期间背景视频照常播放，起播更快。\n沿用：更新补发钥匙卡——本版首次启动把仿制卡耐久补满到 4 点。",
+  "changelog": "5.1.7\n新增：二源通道改版为「星环委托所」——全新星环大厅背景、菜单册与委托卷轴入口图标、星环徽记，须知文案全部更新。\n新增：整合包菜单支持查看详情页，点任意一道菜进入专属详情界面，完整简介可滚动查看，带大图、本体版本、模组数量与状态，详情页内可直接点单。\n沿用：更新补发钥匙卡——本版首次启动把仿制卡耐久补满到 4 点。",
   "minVersion": "1.6.0",
   "channel": "pc"
 }
