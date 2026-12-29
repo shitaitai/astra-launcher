@@ -2130,6 +2130,11 @@ namespace Zogos
                     try { ForceSweep(); } catch { }
                     try { SwitchPage(0); } catch { }
                     _tour = null;
+                    if (_pendingAutoUpdate != "")
+                    {
+                        _pendingAutoUpdate = "";
+                        try { BeginInvoke((MethodInvoker)delegate { if (!IsDisposed) { try { OpenUpdate(); } catch { } } }); } catch { }
+                    }
                 };
                 _tour.Begin();
             }
@@ -4807,9 +4812,12 @@ namespace Zogos
 
         private UpdateInfo _updateInfo;
         private string _autoUpdateShown = "";   // 本次启动已经自动弹过更新窗的版本号
+        private string _pendingAutoUpdate = "";  // 引导期间查到的新版本：先记下，等引导走完再弹更新窗
 
         private string UpdateUrl()
         {
+            string u = Environment.GetEnvironmentVariable("ZOGOS_UPDATE_URL");
+            if (!string.IsNullOrEmpty(u)) return u;
             return (_st == null || string.IsNullOrEmpty(_st.UpdateUrl)) ? Updater.DefaultUrl : _st.UpdateUrl;
         }
 
@@ -4842,10 +4850,13 @@ namespace Zogos
                                     Log.Info(L.T("发现新版本 v") + info.Version + L.T("（当前 v") + Log.Version + L.T("）"));
                                     SetStatus(L.T("发现新版本 v") + info.Version + L.T("，点左下角版本标签查看"));
                                     // 自动检测更新：发现新版本直接把检查更新窗弹出来（每次启动最多弹一次）
+                                    // 注意：新手引导正开着时不能弹——检查更新窗是模态窗，会把置顶的引导层禁用掉，用户点不了「下一步」只能任务管理器杀进程。
+                                    // 先记下来，等引导结束（完成/跳过）后再弹。
                                     if (_autoUpdateShown != info.Version)
                                     {
                                         _autoUpdateShown = info.Version;
-                                        try { OpenUpdate(); } catch { }
+                                        if (_tour != null && !_tour.IsDisposed) _pendingAutoUpdate = info.Version;
+                                        else try { OpenUpdate(); } catch { }
                                     }
                                 }
                                 else if (info != null && info.Ok)
@@ -4869,6 +4880,12 @@ namespace Zogos
         /// <summary>点左下角版本标签：打开检查更新窗（含下载与自动替换）。</summary>
         private void OpenUpdate()
         {
+            if (_tour != null && !_tour.IsDisposed)
+            {
+                // 防御：引导层置顶且是 owner 的子窗口，模态窗一开引导会被禁用 → 卡死。挂起，等引导结束再弹
+                if (_pendingAutoUpdate == "") _pendingAutoUpdate = (_updateInfo != null && _updateInfo.Version != null) ? _updateInfo.Version : "1";
+                return;
+            }
             try
             {
                 UpdateForm.Open(this, UpdateUrl(), Log.Version, Application.ExecutablePath);
