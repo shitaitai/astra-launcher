@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "updated": "2026-12-29 08:20:41",
+  "items": [
+    {
+      "Id": "a517",
+      "Title": "5.1.7 上线 · 星环委托所改版",
+      "Text": "二源通道改版为「星环委托所」：全新星环大厅背景、菜单册与委托卷轴入口图标、星环徽记，须知文案全部重写。整合包菜单新增菜品详情页：点任意一道菜翻开专属详情界面，完整简介可滚动查看，详情页内可直接点单。",
+      "Image": "https://raw.githubusercontent.com/shitaitai/astra-launcher/main/activity_img/hall.jpg",
+      "Link": "https://github.com/shitaitai/astra-pc-launcher",
+      "LinkText": "查看开源仓库",
+      "Kind": "ad",
+      "Enabled": true
+    },
+    {
+      "Id": "a517b",
+      "Title": "整合包菜单 · 菜品详情页",
+      "Text": "在「整合包菜单」点任意一行（红章「点单」除外）即可进入菜品详情页：大图、本体版本、模组数量、极简包大小一目了然，完整简介用滚轮查看，底部可直接点单领取或返回菜单。",
+      "Image": "https://raw.githubusercontent.com/shitaitai/astra-launcher/main/activity_img/guilddetail.jpg",
+      "Link": "https://github.com/shitaitai/astra-launcher/releases",
+      "LinkText": "去下载新版",
+      "Kind": "ad",
+      "Enabled": true
+    },
+    {
+      "Id": "a517c",
+      "Title": "二源通道 · 星环委托所",
+      "Text": "社区自建仓库，由 A1酱 整理上架；下载与定制委托都要用到二源钥匙卡。每日签到领积分，满 7 天送一张仿制钥匙卡；版本更新后首次启动还会把仿制卡耐久补满 4 点。",
+      "Image": "https://raw.githubusercontent.com/shitaitai/astra-launcher/main/activity_img/guild.jpg",
+      "Link": "https://github.com/12345565566/A1",
+      "LinkText": "翻翻今日菜单",
+      "Kind": "ad",
+      "Enabled": true
+    },
+    {
+      "Id": "a517d",
+      "Title": "菜单桌面焕新 · 星夜书桌",
+      "Text": "今日菜单换上了星夜书桌作为背景：银河、流星与暖色台灯。点单须知照旧——极简包不含游戏本体，请先备好本体或先导入一个对应版本的整合包。",
+      "Image": "https://raw.githubusercontent.com/shitaitai/astra-launcher/main/activity_img/guildmenu.jpg",
+      "Link": "https://github.com/shitaitai/astra-launcher/releases",
+      "LinkText": "查看详情",
+      "Kind": "news",
+      "Enabled": true
+    }
+  ]
+}
