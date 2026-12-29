@@ -309,7 +309,7 @@ namespace Zogos
 
         // ── 版本更新补发（每个版本一次） ───────────────────────
         /// <summary>5.1.5 更新补发的标记。</summary>
-        public const string UpdateGiftTag = "v518";
+        public const string UpdateGiftTag = "v519";
         /// <summary>
         /// 版本更新补发：仿制钥匙卡耐久不足一张新卡（4 点）时补满，每个补发标记只补一次。
         /// 正式卡不受影响。返回本次补发的点数（0 = 不用补或已经补过）。
